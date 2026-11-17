@@ -2191,6 +2191,15 @@ button:active:not(:disabled) {
   }
 }
 
+/* Wide but not tall, a tablet on its side (1180×820): room for two columns,
+ * not for the robot as well. With it, the online row and the way out ran
+ * below the card. Phones already lose it in the block above. */
+@media (max-height: 899px) {
+  .hangar-art {
+    display: none;
+  }
+}
+
 @media (max-width: 460px) {
   .swatch-btn {
     width: 52px;

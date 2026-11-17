@@ -25,7 +25,7 @@
 // (/tankwars/ today, /lobbots/ when the folder is renamed) and is also framed
 // by the arcade from a sibling directory.
 
-const VERSION = 'v0.7.1'; // the manifest says its id and carries a 192 maskable icon, as neonfox's does
+const VERSION = 'v0.7.2'; // own cache only, no keypad typing under the menu, and no robot art where the start card is short
 const CACHE = `lobbots-${VERSION}`;
 
 // Every shipped file. install blocks until all of it is cached, so this list is
@@ -138,9 +138,11 @@ self.addEventListener('fetch', (event) => {
   // Cache-first out of the current versioned precache, so every module in one
   // session comes from ONE deploy and the sim can never be a version ahead of
   // the renderer reading its state. New versions arrive as a whole new cache
-  // through the install/activate flow above, never file by file.
+  // through the install/activate flow above, never file by file. Both lookups
+  // name CACHE: a bare caches.match() searches every game's cache on this
+  // origin, and would serve ../arcade/exit.js out of the arcade's own copy.
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((hit) => {
+    caches.match(request, { cacheName: CACHE, ignoreSearch: true }).then((hit) => {
       if (hit) return hit;
       return fetch(request).then((res) => {
         if (res.ok && res.type === 'basic') {
@@ -148,7 +150,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(request, copy));
         }
         return res;
-      }).catch(() => (request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+      }).catch(() => (request.mode === 'navigate' ? caches.match('./index.html', { cacheName: CACHE }) : undefined));
     })
   );
 });

@@ -168,7 +168,8 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
   // word is unambiguous; every face is unique in its first two letters.
   let spelled = '';
   window.addEventListener('keydown', (e) => {
-    if (view !== 'pad' || $('lobby').hidden || e.target === callsign) return;
+    // The menu panel can sit over the keypad, and typing there is not a code.
+    if (view !== 'pad' || $('lobby').hidden || !$('pause').hidden || e.target === callsign) return;
     if (e.key === 'Backspace') { typed.pop(); spelled = ''; renderPad(); e.preventDefault(); return; }
     if (e.key === 'Enter' && typed.length === CODE_LENGTH) { join(); e.preventDefault(); return; }
     if (!/^\p{L}$/u.test(e.key)) return;
