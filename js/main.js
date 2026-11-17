@@ -103,6 +103,8 @@ let wereOut = false;
 let online = null;
 let net = null;
 let lobby = null;
+// Bumped by the lobby's Back, so a host or join still in flight knows it was abandoned.
+let attempt = 0;
 let netModules = null;
 let hostHealth = { reachable: true, note: '' };
 let tappedReady = false;
@@ -603,7 +605,10 @@ async function openLobby() {
     lobby = m.createLobby({
       onHost: hostHangar,
       onJoin: joinHangarAs,
-      onBack: () => ui.returnToSetup(),
+      onBack: () => {
+        attempt++;
+        ui.returnToSetup();
+      },
       onLeave: () => {
         leaveHangar();
         lobby.open(() => t('youLeft'));
@@ -615,8 +620,13 @@ async function openLobby() {
 }
 
 async function hostHangar(name) {
+  const mine = ++attempt;
   const m = await loadNet();
   const session = await m.openHangar();
+  if (mine !== attempt) {
+    session.close();
+    return;
+  }
   online = { kind: 'host', session, m };
   hostHealth = { reachable: true, note: '' };
   holdAwake(true);
@@ -672,8 +682,13 @@ function closeHangar() {
 }
 
 async function joinHangarAs(code, name) {
+  const mine = ++attempt;
   const m = await loadNet();
   const session = await m.joinHangar(code, name);
+  if (mine !== attempt) {
+    session.leave();
+    return;
+  }
   online = { kind: 'guest', session, m };
   holdAwake(true);
   const showRoom = () => {
@@ -994,14 +1009,12 @@ if (typeof ResizeObserver === 'function') {
 window.addEventListener('resize', syncInsets);
 
 // Sound may only start from a gesture. The first one anywhere unlocks it;
-// the volume the player last chose is already in the audio module.
-const unlock = () => {
-  audio.unlock();
-  window.removeEventListener('pointerdown', unlock);
-  window.removeEventListener('keydown', unlock);
-};
-window.addEventListener('pointerdown', unlock);
-window.addEventListener('keydown', unlock);
+// the volume the player last chose is already in the audio module. Every
+// later one resumes a context iOS suspended (a call, the lock screen), so the
+// listeners stay, in the capture phase so a stopped event cannot keep us mute.
+const unlock = () => audio.unlock();
+window.addEventListener('pointerdown', unlock, true);
+window.addEventListener('keydown', unlock, true);
 
 ui.setVolume(audio.volume);
 ui.setMusic(audio.music);

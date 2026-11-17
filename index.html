@@ -727,6 +727,10 @@
               show(w().script + t.src + w().hint);
               return;
             }
+            // An image, stylesheet or media element that fails is a missing
+            // asset, not a broken game; only scripts and real exceptions
+            // belong on this bar.
+            if (t && t !== window && t.tagName) return;
             show(w().broke + (e.message || e.type));
           },
           true,

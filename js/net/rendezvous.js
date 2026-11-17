@@ -221,6 +221,7 @@ export async function hostRendezvous(code, onPeer) {
       close: rtc.close,
     };
   }
+  let peer = null;
   try {
     const Peer = await loadBroker();
     // The pipe is a WebRTC connection of its own, so it gets our TURN too;
@@ -228,7 +229,7 @@ export async function hostRendezvous(code, onPeer) {
     // needs one would depend on that before ours was ever asked. PeerJS reads
     // this once, so a lobby left open past the credentials' hour relays new
     // pipes no longer — direct ones are unaffected, and hosting again fixes it.
-    const peer = new Peer(brokerId(code), { config: await iceConfig() });
+    peer = new Peer(brokerId(code), { config: await iceConfig() });
     await waitFor(
       peer,
       20000,
@@ -299,6 +300,8 @@ export async function hostRendezvous(code, onPeer) {
       },
     };
   } catch (error) {
+    // A peer that never opened still holds a broker socket and a heartbeat.
+    peer?.destroy();
     // Offline or blocked: still useful for two tabs on this device, and the
     // lobby says exactly that rather than failing silently.
     const signalling = broadcastSignalling(code);
@@ -333,27 +336,34 @@ export async function joinRendezvous(code) {
   }
   // Our TURN for the pipe as well as the game; see hostRendezvous.
   const peer = new Peer({ config: await iceConfig() });
-  await waitFor(
-    peer,
-    20000,
-    (error) => said("mmFailed", `Matchmaking failed (${error.type}).`, error.type),
-  );
-  const pipe = peer.connect(brokerId(code), { reliable: true });
-  await new Promise((resolve, reject) => {
-    pipe.on("open", resolve);
-    // peer-unavailable is a mistyped code, a finished game — or a host whose
-    // screen went to sleep, which drops it off the broker. Worth saying,
-    // because from here the three are indistinguishable and only one of them
-    // is the player's own fault.
-    peer.on("error", (error) =>
-      reject(
-        error.type === "peer-unavailable"
-          ? said("noGame", `No hangar found at ${spell(code)}.`, code)
-          : said("unreachable", `Could not reach the game (${error.type}).`, error.type),
-      ),
+  let pipe;
+  try {
+    await waitFor(
+      peer,
+      20000,
+      (error) => said("mmFailed", `Matchmaking failed (${error.type}).`, error.type),
     );
-    setTimeout(() => reject(said("hostSilent", "The host did not answer.")), 20000);
-  });
+    pipe = peer.connect(brokerId(code), { reliable: true });
+    await new Promise((resolve, reject) => {
+      pipe.on("open", resolve);
+      // peer-unavailable is a mistyped code, a finished game — or a host whose
+      // screen went to sleep, which drops it off the broker. Worth saying,
+      // because from here the three are indistinguishable and only one of them
+      // is the player's own fault.
+      peer.on("error", (error) =>
+        reject(
+          error.type === "peer-unavailable"
+            ? said("noGame", `No hangar found at ${spell(code)}.`, code)
+            : said("unreachable", `Could not reach the game (${error.type}).`, error.type),
+        ),
+      );
+      setTimeout(() => reject(said("hostSilent", "The host did not answer.")), 20000);
+    });
+  } catch (error) {
+    // A wrong code or a silent broker must not leave its socket and heartbeat behind.
+    peer.destroy();
+    throw error;
+  }
   const signalling = brokerGuestSignalling(pipe);
   try {
     const channel = await joinOverWebRTC(signalling);

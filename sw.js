@@ -25,7 +25,7 @@
 // (/tankwars/ today, /lobbots/ when the folder is renamed) and is also framed
 // by the arcade from a sibling directory.
 
-const VERSION = 'v0.7.2'; // own cache only, no keypad typing under the menu, and no robot art where the start card is short
+const VERSION = 'v0.7.3'; // Back cancels a hangar in flight, a wrong code lets go of the broker, sound comes back after a call, offline keeps the way out
 const CACHE = `lobbots-${VERSION}`;
 
 // Every shipped file. install blocks until all of it is cached, so this list is
@@ -150,7 +150,10 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(request, copy));
         }
         return res;
-      }).catch(() => (request.mode === 'navigate' ? caches.match('./index.html', { cacheName: CACHE }) : undefined));
+      }).catch(() => (request.mode === 'navigate'
+        ? caches.match('./index.html', { cacheName: CACHE })
+        // Offline only, any cache on the origin: ../arcade/exit.js is not precached here, and the arcade's copy is the way out.
+        : caches.match(request)));
     })
   );
 });

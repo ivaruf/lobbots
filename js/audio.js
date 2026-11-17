@@ -188,7 +188,8 @@ export function createAudio() {
         master.gain.value = muted ? 0 : volume;
         master.connect(ctx.destination);
       }
-      if (ctx.state === "suspended") ctx.resume();
+      // Not only "suspended": iOS leaves a context "interrupted" after a call.
+      if (ctx.state !== "running") ctx.resume().catch(() => {});
     } catch {
       // No WebAudio, or the browser refused to build a context. play() checks
       // for a live context on every call, so the game just stays quiet.

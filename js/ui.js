@@ -705,6 +705,8 @@ export function createUI(callbacks = {}) {
       if (!raw) return null;
       const data = JSON.parse(raw);
       if (!data || !Array.isArray(data.seats) || data.seats.length < MIN_PLAYERS) return null;
+      // One null seat would throw in adoptSpecs on every load, so the game never starts.
+      if (!data.seats.every((s) => s && typeof s === 'object')) return null;
       return data;
     } catch {
       // Private mode, a full quota, or a shape from an older build. Either
@@ -1758,8 +1760,12 @@ export function createUI(callbacks = {}) {
     pausePanel.focus?.();
   }
   function closeMenu() {
+    // Focus goes back to the plate, but only from Settings: a plate focused by
+    // script owns Space (js/input.js isKeyboardButton), and in play Space fires.
+    const refocus = face === 'settings' && !pausePanel.hidden && pausePanel.contains(document.activeElement);
     pausePanel.hidden = true;
     $('ui').classList.remove('menu-over');
+    if (refocus) menuBtn.focus();
   }
   function paintFace() {
     if (face === 'settings') {

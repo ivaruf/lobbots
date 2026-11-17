@@ -180,7 +180,7 @@ const STRINGS = {
     'preset.quick': 'Rask',
     'preset.mayhem': 'Kaos',
     'presetd.default': 'Slik spillet er ment å spilles.',
-    'presetd.classic': 'Lang kamp, ny vind hver runde, og skudd som går ut av banen er borte.',
+    'presetd.classic': 'Lang kamp, ny vind hver runde, og skudd som går ut av banen, er borte.',
     'presetd.quick': 'Tre runder, tjue sekunder per skudd, og vind som aldri står stille.',
     'presetd.mayhem': 'Flere roboter, mer penger, og bakken slutter aldri å rase.',
     'roundsOther': 'Annet',
@@ -212,12 +212,12 @@ const STRINGS = {
     'bot.maniac': 'Villmannen',
     'bot.economist': 'Gnieren',
     'bot.chaos': 'Kaosgopheren',
-    'botd.rookie': 'Store sving, kort hukommelse. Farlig ved et uhell.',
+    'botd.rookie': 'Store svinger, kort hukommelse. Farlig ved et uhell.',
     'botd.improviser': 'Sikter greit, men bruker aldri samme våpen to ganger.',
-    'botd.calculator': 'Lærer av forrige bom. Gi den to skudd, og bli redd.',
+    'botd.calculator': 'Lærer av forrige bom. Etter to skudd bør du bli redd.',
     'botd.sniper': 'Flatt, presist og gjerrig. Bruker det gode bare når den er sikker.',
     'botd.maniac': 'Kjøper det største i butikken og skyter det på den som står nærmest.',
-    'botd.economist': 'Sparer halvparten av alt. Plager de som allerede er skadet.',
+    'botd.economist': 'Sparer halvparten av alt. Plager dem som allerede er skadet.',
     'botd.chaos': 'Fornuftige valg i en ufornuftig rekkefølge. Gøy å se på – på god avstand.',
 
     // ---- the arsenal
@@ -244,7 +244,7 @@ const STRINGS = {
     'wd.shell': 'Den du alltid har. Liten, ærlig og gratis.',
     'wd.heavy': 'Samme bue, dobbelt så stort hull.',
     'wd.mega': 'Et vanlig smell som slutter å være høflig.',
-    'wd.cluster': 'Spretter opp i seks småbomber når den treffer. De gjør jobben.',
+    'wd.cluster': 'Sprekker i seks småbomber når den treffer. De gjør jobben.',
     'wd.mirv': 'Deler seg på toppen av buen i fem sprenghoder. Ta med paraply.',
     'wd.roller': 'Lander, og triller nedover til den finner noen.',
     'wd.bouncer': 'Spretter tre ganger, så bestemmer den seg.',
@@ -271,7 +271,7 @@ const STRINGS = {
     'tookRound': 'vant runden',
     'stat.damage': 'skade',
     'stat.wrecks': 'knuste',
-    'stat.wins': 'seire',
+    'stat.wins': 'seirer',
     'stat.score': 'poeng',
     'stat.rounds': 'runder',
     'stat.bolts': 'bolter',
@@ -286,7 +286,7 @@ const STRINGS = {
 
     // ---- shop
     'shopWrecked': 'knust, men handler likevel',
-    'pack': (n) => (n === 1 ? '1 runde' : `×${n} runder`),
+    'pack': (n) => (n === 1 ? '1 skudd' : `×${n} skudd`),
     'holding': (n) => `har ${n}`,
     'buy': 'Kjøp',
     'bolts': 'bolter',
@@ -319,7 +319,7 @@ const STRINGS = {
     'unmute': 'Slå på lyden',
     'music': 'Musikk',
     'effects': 'Effekter',
-    'musicHint': 'Lobbots har ingen musikk ennå. Nivået huskes til den kommer.',
+    'musicHint': 'Lobbots har ingen musikk ennå. Volumet blir husket til den kommer.',
     'settings': 'Innstillinger',
     'settings.kicker': 'Lyd, språk og robotfart',
 
@@ -368,7 +368,7 @@ const STRINGS = {
     'wontCloseSub': 'Lukk det i nettleseren',
 
     // ---- online: the open game on the setup screen
-    'hangar.idle': 'Les disse tre ordene for en venn. På vennens enhet: Spill på nett, så Bli med.',
+    'hangar.idle': 'Les disse tre ordene for en venn. På vennens enhet: «Spill på nett», så «Bli med».',
     'hangar.friends': (n) =>
       `${n === 1 ? 'Én venn' : `${n} venner`} er med. Trykk Spill når alle er klare.`,
     'hangar.tabs': (detail) =>
@@ -394,7 +394,7 @@ const STRINGS = {
     'kind.host': 'vert',
 
     // ---- why a game ended or would not have us (keys sent by the host)
-    'why.version': 'Du og verten har ulike versjoner av Lobbots. Last inn siden på nytt begge to, og prøv igjen.',
+    'why.version': 'Du og verten har ulike versjoner av Lobbots. Begge må laste inn siden på nytt og prøve igjen.',
     'why.busy': 'Det spillet er midt i en kamp. Prøv igjen når den er ferdig.',
     'why.full': 'Spillet er fullt – ti roboter er alt en ås har plass til.',
     'why.hostEnded': 'Verten avsluttet kampen.',
@@ -408,14 +408,14 @@ const STRINGS = {
     // ---- errors thrown by js/net/, rendered here
     'err.timeout': 'Spillet svarte aldri. Sjekk ordene, og be vennen din holde det åpent.',
     'err.lineDropped': 'Forbindelsen til spillet ble brutt.',
-    'err.offline': 'Du er frakoblet, så den andre enheten kan ikke bli funnet.',
+    'err.offline': 'Du er ikke på nett, så vi finner ikke den andre enheten.',
     'err.noBroker': 'Koden for møteplassen ville ikke laste, verken fra nettet eller fra denne siden.',
     'err.brokerBroken': 'Koden for møteplassen lastet, men virker ikke.',
     'err.mmTimeout': 'Møteplassen svarte ikke i tide.',
     'err.codeTaken': 'Den koden er allerede i bruk. Lag et nytt spill for å få en ny.',
-    'err.mmFailed': (type) => `Møteplassen feilet (${type}).`,
+    'err.mmFailed': (type) => `Noe gikk galt med møteplassen (${type}).`,
     'err.noGame': (code) =>
-      `Fant ikke noe spill på ${spell(code)}. Sjekk koden, og at vennen din fortsatt har spillet åpent med skjermen på.`,
+      `Fant ikke noe spill med koden ${spell(code)}. Sjekk koden, og at vennen din fortsatt har spillet åpent med skjermen på.`,
     'err.unreachable': (type) => `Fikk ikke kontakt med spillet (${type}).`,
     'err.hostSilent': 'Verten svarte ikke.',
     'err.noTurn':

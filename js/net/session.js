@@ -275,14 +275,17 @@ export async function joinHangar(code, name) {
   const lost = (why) => {
     if (closed) return;
     closed = true;
+    // Close our end too, or the host keeps a phantom guest on a line nobody reads.
+    channel.close();
     rendezvous.close?.();
     session.onClosed?.(why);
   };
 
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      lost('');
+      // Reject first: lost() closes the channel, whose onClose would say "dropped".
       reject(said('timeout', 'The hangar never answered.'));
+      lost('');
     }, 12000);
     channel.onMessage = (raw) => {
       const msg = join(raw);
@@ -298,6 +301,7 @@ export async function joinHangar(code, name) {
           closed = true;
           rendezvous.close?.();
           reject(Object.assign(new Error(`refused: ${msg.why}`), { why: String(msg.why || 'refused') }));
+          channel.close();
           break;
         case 'room':
           session.room = msg;
