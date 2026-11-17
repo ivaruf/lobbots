@@ -291,6 +291,10 @@ input:focus-visible {
 button:disabled {
   cursor: not-allowed;
 }
+/* Join waits for all three pictures (hub §8); it has to look like it waits. */
+.primary:disabled {
+  opacity: 0.45;
+}
 
 /* The big one. An illuminated control with a hard shadow under it, so it
    physically depresses when pressed. */
