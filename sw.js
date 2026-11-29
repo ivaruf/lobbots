@@ -25,7 +25,7 @@
 // (/tankwars/ today, /lobbots/ when the folder is renamed) and is also framed
 // by the arcade from a sibling directory.
 
-const VERSION = 'v0.7.4'; // a new version is taken on open, not on the visit after (arcade/update-on-open.js)
+const VERSION = 'v0.8.0'; // zoom the field (pinch, wheel, double tap back); one-line seats; a compact shop; two rows of controls standing up
 const CACHE = `lobbots-${VERSION}`;
 
 // Every shipped file. install blocks until all of it is cached, so this list is
@@ -44,6 +44,7 @@ const ASSETS = [
   './js/touch-guard.js',
   './js/intro.js',
   './js/input.js',
+  './js/zoom.js',
   './js/ui.js',
   './js/i18n.js',
   './js/audio.js',

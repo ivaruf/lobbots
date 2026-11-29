@@ -28,7 +28,7 @@ first if you have not.
 | Sound | Sonic Pi pieces in `tools/audio/`, rendered to `.m4a` | Hub §9. One pipeline, every later cue is cheap. |
 | Scope of this build | Milestone 1 from the prompt, then a playtest | Owner's call. Everything past M1 is designed for, not built. |
 | Terrain | Per-column solid spans | Overhangs and tunnels for burrowers, cheap circular carving, and crumble is one loop per column. See §4. |
-| Field | 1600 × 900 logical px, always fully visible, letterboxed | The whole battlefield in view is the prompt's camera rule. |
+| Field | 1600 × 900 logical px, fully visible by default, letterboxed; pinch or wheel to zoom | The whole battlefield in view is the prompt's camera rule; zoom is the player's choice on a phone (2026-11-29). |
 | Randomness | One seeded generator per match, round seeds derived from it | Replayable from a seed; a host can later own it. `Math.random()` only on the render side. |
 | Money | "bolts" | The game's own word; the shop is a parts counter. |
 
@@ -338,7 +338,7 @@ on explosions scaled to radius, a subtle shake on anything above
 `SHAKE_RADIUS`, a dotted trail per shot with the shooter's previous shot
 kept ghosted while they aim again.
 
-Camera never zooms in M1. Off-screen shells get a marker at the edge.
+The camera shows the whole field unless the player zooms (since 2026-11-29, `js/zoom.js`): pinch or the wheel to zoom, two fingers to pan, a double tap for the whole field again. Zoomed in, it eases to the shell in flight or to whoever's turn it is, unless the player moved it in the last 2.5 s. Standing up, the hill sits on the controls and the spare height is sky. Off-screen shells get a marker at the edge.
 
 ---
 

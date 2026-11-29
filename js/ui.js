@@ -988,7 +988,17 @@ export function createUI(callbacks = {}) {
       seat.name = nameField.value;
       seat.autoName = false;
     });
-    head.appendChild(nameField);
+    // The name, and under it a robot's personality as one chip. The seven
+    // choices used to stand open on every robot seat, two rows and a blurb
+    // each, and four seats ran 700 px down a phone (2026-11-29: "Lobbots looks
+    // bad on mobile"). Now they open from the chip, one seat at a time.
+    const idCol = el('div', 'seat-id');
+    idCol.appendChild(nameField);
+    const persChip = el('button', 'pers-chip');
+    persChip.type = 'button';
+    persChip.setAttribute('aria-expanded', 'false');
+    idCol.appendChild(persChip);
+    head.appendChild(idCol);
 
     if (seat.remote) {
       // Who drives it is not a choice: the friend does, from their device.
@@ -1014,8 +1024,8 @@ export function createUI(callbacks = {}) {
         for (const other of kind.children) {
           other.setAttribute('aria-pressed', String(seat.isAI === (other.dataset.v === 'bot')));
         }
-        persBox.hidden = !seat.isAI;
-        persBlurb.hidden = !seat.isAI;
+        persChip.hidden = !seat.isAI;
+        if (!seat.isAI) setOpen(false);
         if (seat.autoName) {
           seat.name = seat.isAI ? colourName(seat.colorIndex) : t('you');
           nameField.value = seat.name;
@@ -1045,12 +1055,35 @@ export function createUI(callbacks = {}) {
           other.setAttribute('aria-pressed', String(other.dataset.v === id));
         }
         setText(persBlurb, t(`botd.${id}`));
+        paintChip();
+        setOpen(false); // chosen: fold the seat back to one line
       });
       persBox.appendChild(b);
     }
     setText(persBlurb, t(`botd.${PERSONALITIES[seat.personality] ? seat.personality : 'rookie'}`));
-    persBox.hidden = !seat.isAI;
-    persBlurb.hidden = !seat.isAI;
+    persBox.id = `pers-${i}`;
+    persChip.setAttribute('aria-controls', persBox.id);
+    persChip.hidden = !seat.isAI;
+    function paintChip() {
+      setText(persChip, t(`bot.${PERSONALITIES[seat.personality] ? seat.personality : 'rookie'}`));
+      persChip.title = t(`botd.${PERSONALITIES[seat.personality] ? seat.personality : 'rookie'}`);
+    }
+    function setOpen(open) {
+      card.classList.toggle('open', open);
+      persChip.setAttribute('aria-expanded', String(open));
+      persBox.hidden = !open;
+      persBlurb.hidden = !open;
+    }
+    paintChip();
+    setOpen(false);
+    persChip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = !card.classList.contains('open');
+      // One seat open at a time, so the roster never grows taller than one.
+      if (open) for (const other of seatsBox.querySelectorAll('.seat.open')) other.dispatchEvent(new Event('seat:close'));
+      setOpen(open);
+    });
+    card.addEventListener('seat:close', () => setOpen(false));
     card.appendChild(persBox);
     card.appendChild(persBlurb);
 

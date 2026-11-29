@@ -67,6 +67,7 @@ during a match, and on the setup screen it is the Back to arcade button.
 | Fire          | `Space` or `Enter`             | FIRE                                   |
 | Walk (Move)   | `←` `→` place the marker, `Space` walks | ◂ ▸ pills or drag, then WALK  |
 | Pause, one step back | `Esc`                   | the three-bar menu plate, top right    |
+| Zoom the field | mouse wheel                   | pinch with two fingers, move them to pan; double tap for the whole hill |
 
 ## The arsenal
 

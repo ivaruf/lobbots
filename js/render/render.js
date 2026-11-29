@@ -1,10 +1,15 @@
 /*
  * render.js — one canvas, one frame, everything on it.
  *
- * THE CAMERA IS NOT A CAMERA
- *   The whole 1600x900 field is always fully visible (ARCHITECTURE.md §9).
- *   There is no zoom, no tracking, no lerp: one uniform scale that fits the
- *   field into the canvas, centred, letterboxed. A player planning a lob over
+ * THE CAMERA IS NOT A CAMERA — UNTIL YOU PINCH
+ *   By default the whole 1600x900 field is fully visible (ARCHITECTURE.md §9):
+ *   one uniform scale that fits the field into the canvas, centred,
+ *   letterboxed. Since 2026-11-29 a player may zoom (js/zoom.js: pinch, the
+ *   wheel, a double tap to come back), because on a phone the fitted field is
+ *   a strip in which a walker stands 20 px tall — the owner: "allow zoom in and
+ *   out in the play field". Zoom 1 is exactly the old fit, and nothing moves
+ *   unless the player zoomed; see THE CAMERA below. The reasoning that follows
+ *   is why the default stays the whole field. A player planning a lob over
  *   a ridge has to see the ridge, the target and their own mech at once, and
  *   an artillery game where the camera decides what matters is an artillery
  *   game you cannot aim in. The margins are filled with sky rather than left
@@ -103,6 +108,21 @@ export function createRenderer(canvas) {
   let scale = 1;
   let offX = 0;
   let offY = 0;
+
+  /*
+   * THE CAMERA. `fit` is the old whole-field view, measured on resize; `cam`
+   * zooms into it (1 = the fit, up to MAX_ZOOM) around a focus point in field
+   * units. The view never leaves the fitted view, so zooming shows less, never
+   * more, and the sky's ridges are baked once for the fitted view instead of
+   * on every frame of a pan. Zoomed in, the view eases to the shell in flight,
+   * or else to whoever's turn it is, so a shot never leaves the screen — unless
+   * the player pinched or panned in the last HOLD_S seconds, which is theirs.
+   */
+  const MAX_ZOOM = 4;
+  const HOLD_S = 2.5;
+  const cam = { zoom: 1, fx: WIDTH / 2, fy: HEIGHT / 2, heldUntil: 0 };
+  const fit = { scale: 1, cssW: 0, cssH: 0, top: 0, availH: 0, fyc: HEIGHT / 2, fx0: 0, fx1: WIDTH, fy0: 0, fy1: HEIGHT };
+  const fitView = { x0: 0, y0: 0, x1: WIDTH, y1: HEIGHT };
   // The canvas fills the viewport, so its position only moves on a resize;
   // caching it keeps screenToWorld off getBoundingClientRect in input paths.
   let rectX = 0;
@@ -177,27 +197,120 @@ export function createRenderer(canvas) {
     // screen that short the HUD overlapping some hill is the lesser evil.
     const availH = Math.max(cssH * 0.5, cssH - insets.top - insets.bottom);
     const top = Math.min(insets.top, cssH - availH);
-    scale = Math.min(cssW / WIDTH, availH / HEIGHT);
-    if (!(scale > 0)) scale = 1;
-    offX = (cssW - WIDTH * scale) / 2;
-    offY = top + (availH - HEIGHT * scale) / 2;
-
-    view.x0 = -offX / scale;
-    view.y0 = -offY / scale;
-    view.x1 = view.x0 + cssW / scale;
-    view.y1 = view.y0 + cssH / scale;
+    let s = Math.min(cssW / WIDTH, availH / HEIGHT);
+    if (!(s > 0)) s = 1;
+    fit.scale = s;
+    fit.cssW = cssW;
+    fit.cssH = cssH;
+    fit.top = top;
+    fit.availH = availH;
+    // Standing up there is height to spare once the width is filled. It used
+    // to split above and below the hill, leaving a band of bare bedrock over
+    // the controls; now the hill sits on the controls and all of the spare is
+    // sky, which is where the lobs go (2026-11-29). Sideways, height is what
+    // sets the scale and nothing changes.
+    const fyc = availH / s > HEIGHT ? HEIGHT - availH / 2 / s : HEIGHT / 2;
+    fit.fyc = fyc;
+    // The part of the field the area between the HUD strips shows at the fit.
+    fit.fx0 = WIDTH / 2 - cssW / 2 / s;
+    fit.fx1 = WIDTH / 2 + cssW / 2 / s;
+    fit.fy0 = fyc - availH / 2 / s;
+    fit.fy1 = fyc + availH / 2 / s;
+    fitView.x0 = WIDTH / 2 - cssW / 2 / s;
+    fitView.x1 = fitView.x0 + cssW / s;
+    fitView.y0 = fyc - (top + availH / 2) / s;
+    fitView.y1 = fitView.y0 + cssH / s;
 
     const rect = canvas.getBoundingClientRect();
     rectX = rect.left;
     rectY = rect.top;
 
-    sky.setView(view);
-    effects.setBounds(view);
+    sky.setView(fitView);
+    effects.setBounds(fitView);
+    applyCamera();
+  }
+
+  /** Scale and offsets from the camera, kept inside the fitted view. */
+  function applyCamera() {
+    if (!(cam.zoom >= 1)) cam.zoom = 1;
+    if (cam.zoom > MAX_ZOOM) cam.zoom = MAX_ZOOM;
+    scale = fit.scale * cam.zoom;
+    const halfW = fit.cssW / 2 / scale;
+    const halfH = fit.availH / 2 / scale;
+    // Zoomed in, keep close to the field: a little past its ends, sky above
+    // as before, but not the bedrock band below it. Eased in over the first
+    // half step of zoom, so zoom 1 is exactly the fit and nothing jumps.
+    const t = Math.min(1, (cam.zoom - 1) / 0.5);
+    const x0 = fit.fx0 + (Math.max(fit.fx0, -60) - fit.fx0) * t;
+    const x1 = fit.fx1 + (Math.min(fit.fx1, WIDTH + 60) - fit.fx1) * t;
+    const y1 = fit.fy1 + (Math.min(fit.fy1, HEIGHT + 30) - fit.fy1) * t;
+    const y0 = fit.fy0;
+    cam.fx = x1 - x0 <= halfW * 2 ? (x0 + x1) / 2 : Math.min(x1 - halfW, Math.max(x0 + halfW, cam.fx));
+    cam.fy = y1 - y0 <= halfH * 2 ? (y0 + y1) / 2 : Math.min(y1 - halfH, Math.max(y0 + halfH, cam.fy));
+    offX = fit.cssW / 2 - cam.fx * scale;
+    offY = fit.top + fit.availH / 2 - cam.fy * scale;
+    view.x0 = -offX / scale;
+    view.y0 = -offY / scale;
+    view.x1 = view.x0 + fit.cssW / scale;
+    view.y1 = view.y0 + fit.cssH / scale;
+  }
+
+  /** Zoom by `factor` keeping the field point under (clientX, clientY) still. */
+  function zoomAt(clientX, clientY, factor) {
+    const px = (clientX - rectX - offX) / scale;
+    const py = (clientY - rectY - offY) / scale;
+    cam.zoom = Math.max(1, Math.min(MAX_ZOOM, cam.zoom * factor));
+    const next = fit.scale * cam.zoom;
+    cam.fx = (fit.cssW / 2 - (clientX - rectX - px * next)) / next;
+    cam.fy = (fit.top + fit.availH / 2 - (clientY - rectY - py * next)) / next;
+    cam.heldUntil = time + HOLD_S;
+    applyCamera();
+  }
+
+  /** Move the view with the fingers, in CSS px. */
+  function panBy(dx, dy) {
+    cam.fx -= dx / scale;
+    cam.fy -= dy / scale;
+    cam.heldUntil = time + HOLD_S;
+    applyCamera();
+  }
+
+  /** Back to the whole field. */
+  function resetView() {
+    cam.zoom = 1;
+    cam.fx = WIDTH / 2;
+    cam.fy = fit.fyc;
+    cam.heldUntil = 0;
+    applyCamera();
+  }
+
+  /** Zoomed in, ease towards the shell in flight or whoever's turn it is. */
+  function follow(dt) {
+    if (cam.zoom <= 1.02 || time < cam.heldUntil || !match || !match.world) return;
+    let tx = NaN;
+    let ty = NaN;
+    const projs = match.world.projectiles;
+    if (projs && projs.length) {
+      tx = projs[0].x;
+      ty = projs[0].y;
+    } else if (match.currentId) {
+      const m = mechById(match.currentId);
+      if (m) {
+        tx = m.x;
+        ty = m.y - 60;
+      }
+    }
+    if (!(tx === tx) || !(ty === ty)) return;
+    const k = 1 - Math.exp(-dt * 3.2);
+    cam.fx += (tx - cam.fx) * k;
+    cam.fy += (ty - cam.fy) * k;
+    applyCamera();
   }
 
   /** A new Match, or null between matches. Rebakes everything per player. */
   function attach(m) {
     match = m || null;
+    resetView(); // a new match starts on the whole hill
     terrain.reset();
     effects.reset();
     lastTrail.clear();
@@ -342,6 +455,7 @@ export function createRenderer(canvas) {
     if (!(dt > 0)) dt = 0;
     else if (dt > 0.1) dt = 0.1; // a backgrounded tab must not fast-forward
     time += dt;
+    follow(dt);
 
     const world = match ? match.world : null;
     const wind = world ? world.wind : 0;
@@ -733,5 +847,5 @@ export function createRenderer(canvas) {
 
   resize();
 
-  return { resize, setInsets, attach, onEvent, draw, setOptions, screenToWorld, worldToScreen };
+  return { resize, setInsets, attach, onEvent, draw, setOptions, screenToWorld, worldToScreen, zoomAt, panBy, resetView };
 }

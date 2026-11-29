@@ -2757,3 +2757,185 @@ button:active:not(:disabled) {
   hyphens: none;
   overflow-wrap: normal;
 }
+
+/* ---------- a seat on one line (2026-11-29) ----------
+   The name and, for a robot, its personality as one chip, stacked beside the
+   portrait; the seven choices and their blurb open from the chip, one seat at
+   a time (js/ui.js seatCard). Four robot seats were 700 px of a phone. */
+.seat-id {
+  flex: 1 1 70px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.seat-id .seat-name {
+  flex: none;
+  width: 100%;
+  min-height: 36px;
+}
+.pers-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 3px 12px;
+  border: 1px solid #607a8d66;
+  border-radius: 999px;
+  background: linear-gradient(#293948aa, #15202bcc);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pers-chip::after {
+  content: "▾";
+  color: var(--muted);
+}
+.seat.open .pers-chip {
+  border-color: #9cb3c099;
+  background: linear-gradient(#496071, #304454);
+}
+.seat.open .pers-chip::after {
+  content: "▴";
+}
+.pers-chip[hidden] {
+  display: none;
+}
+/* Sideways there is width and no height: the chip stands beside the name,
+   and the portrait comes down a little, so four seats fit the column. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .seat-id {
+    flex-direction: row;
+    align-items: center;
+  }
+  .seat-id .seat-name {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .pers-chip {
+    align-self: center;
+    flex: none;
+  }
+  .seat {
+    padding: 6px 8px;
+  }
+  .swatch-btn {
+    width: 52px;
+    height: 44px;
+  }
+  .mech-portrait {
+    height: 40px;
+    width: 52px;
+  }
+  .seg-kind {
+    flex-basis: 104px;
+  }
+  .pers-chip {
+    padding: 3px 10px;
+  }
+  #setup #seats {
+    gap: 5px;
+  }
+}
+/* ...but on the narrowest sideways phones (the owner's is 698 wide) a chip
+   beside the name left it 60-90 px, and names were cut mid-word: under it
+   again, and the roster scrolls a little, which is what it is built for. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .seat-id {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .seat-id .seat-name {
+    flex: none;
+    width: 100%;
+    min-height: 32px;
+  }
+  .pers-chip {
+    align-self: flex-start;
+    min-height: 30px;
+  }
+}
+
+/* ---------- the shop on a phone (2026-11-29) ----------
+   Standing up, every weapon was a card with its price, pack and BUY on a row
+   of their own, about 190 px each; on its side, two abreast with price, pack
+   and BUY in a line, the name ran into the price ("Megagranat900"). One
+   compact row in both: icon, name over a two-line blurb, and the price over
+   the pack beside a BUY that spans them. About 52 px a weapon. */
+@media (max-width: 460px), (orientation: landscape) and (max-height: 500px) {
+  .shop-row {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .shop-row .wicon {
+    width: 30px;
+    height: 30px;
+  }
+  .sr-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sr-desc {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .sr-buy {
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 8px;
+    row-gap: 0;
+    align-items: center;
+    justify-items: end;
+    min-width: 0;
+  }
+  .sr-buy > .buy {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin: 0;
+    min-height: 38px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- the controls standing up, two rows not three (2026-11-29) ----------
+   The loadout had a row to itself, the two dials the next, and SKYT wrapped
+   to a third, which took the field's height on exactly the screen that has
+   least of it. The weapons and SKYT share the top row (the strip scrolls
+   sideways as before); the dials share the second, half each. */
+@media (max-width: 460px) {
+  #fire-btn {
+    order: -1;
+    margin-left: 0;
+    align-self: stretch;
+  }
+  #weapons {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .dials {
+    flex: 1 1 100%;
+  }
+  .dials > .dial {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: space-between;
+  }
+}

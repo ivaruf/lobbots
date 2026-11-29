@@ -47,6 +47,7 @@ import { createRenderer } from './render/render.js';
 import { drawMechPortrait } from './render/mech-draw.js';
 import { createUI } from './ui.js';
 import { createInput } from './input.js';
+import { createZoom } from './zoom.js';
 import { createAudio } from './audio.js';
 import { randomSeed } from './sim/rng.js';
 
@@ -153,6 +154,11 @@ const ui = createUI({
     try { localStorage.setItem(BOT_SPEED_KEY, String(v)); } catch { /* private mode: lasts the visit */ }
   },
 });
+
+// Pinch, wheel and double tap move the camera (zoom.js). Created BEFORE the
+// aim input so a second finger reaches it first; cancelDrag is looked up when
+// a pinch begins, by which time `input` exists.
+createZoom(canvas, renderer, { cancelDrag: () => input.cancelDrag() });
 
 const input = createInput(canvas, {
   onAngle: (d) => aimDelta({ angle: d }),

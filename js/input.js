@@ -372,5 +372,7 @@ export function createInput(canvas, handlers = {}) {
     get enabled() {
       return enabled;
     },
+    /** zoom.js: a second finger landed, so the first is no longer aiming. */
+    cancelDrag,
   };
 }
