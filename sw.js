@@ -25,7 +25,7 @@
 // (/tankwars/ today, /lobbots/ when the folder is renamed) and is also framed
 // by the arcade from a sibling directory.
 
-const VERSION = 'v0.7.3'; // Back cancels a hangar in flight, a wrong code lets go of the broker, sound comes back after a call, offline keeps the way out
+const VERSION = 'v0.7.4'; // a new version is taken on open, not on the visit after (arcade/update-on-open.js)
 const CACHE = `lobbots-${VERSION}`;
 
 // Every shipped file. install blocks until all of it is cached, so this list is
