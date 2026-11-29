@@ -12,12 +12,13 @@
  *
  * Two rules give this file most of its shape.
  *
- * ONE INPUT PRIMITIVE. Pointer Events, never a mouse path beside a touch
- * path (hub §10). A drag on the field aims: horizontal is angle, vertical is
- * power, and both are read in whole steps with the fraction carried over, so
- * a slow drag still moves one degree at a time instead of rounding to
- * nothing. A tap that never moves does nothing at all — click-to-fire is a
- * way to lose a match by brushing the screen.
+ * THE FIELD IS NOT A CONTROL (since 2026-11-29). A drag on the field used to
+ * aim, horizontal for angle and vertical for power. The owner: "You should be
+ * able to zoom with two fingers and drag with 1, let the power and angle
+ * buttons be the only way to change fire settings." So the field belongs to
+ * the camera (js/zoom.js: one finger moves it, two zoom), and the barrel moves
+ * only by the HUD's pills (js/ui.js, holdRate below) and these keys — which
+ * also means a finger moving around the hill can never nudge a shot.
  *
  * THE DOM OWNS ITS OWN KEYS. A key event whose target is a text field is that
  * field's business and we never see it, except that Escape there leaves the
@@ -72,8 +73,6 @@ export function holdRate(heldSeconds) {
   return RATE_START + (RATE_END - RATE_START) * t * t;
 }
 
-/** CSS pixels of drag per degree of angle, and per point of power. */
-const PX_PER_STEP = 4;
 
 export function createInput(canvas, handlers = {}) {
   const on = {
@@ -272,91 +271,16 @@ export function createInput(canvas, handlers = {}) {
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') stopHold('power');
   }
 
-  // --------------------------------------------------------------- pointer
-  // One drag at a time, tracked by pointerId: a second finger on a tablet is
-  // ignored rather than fighting the first for the barrel.
-  let dragId = null;
-  let lastX = 0;
-  let lastY = 0;
-  let accA = 0;
-  let accP = 0;
-
-  function onPointerDown(e) {
-    if (!enabled || dragId !== null) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    dragId = e.pointerId;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    accA = 0;
-    accP = 0;
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      // Capture is a convenience; a browser that refuses it still gets moves.
-    }
-  }
-
-  function onPointerMove(e) {
-    if (dragId !== e.pointerId) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-
-    // Dragging right swings the barrel right, which is a SMALLER angle
-    // (0° is right, 180° is left); the readout follows the barrel.
-    accA += -dx / PX_PER_STEP;
-    // y grows downward on screen; dragging UP is more power.
-    accP += -dy / PX_PER_STEP;
-
-    // Whole steps out, remainders kept: a slow drag adds up instead of
-    // rounding to zero every frame.
-    const da = accA < 0 ? Math.ceil(accA) : Math.floor(accA);
-    if (da !== 0) {
-      accA -= da;
-      on.onAngle(da);
-    }
-    const dp = accP < 0 ? Math.ceil(accP) : Math.floor(accP);
-    if (dp !== 0) {
-      accP -= dp;
-      on.onPower(dp);
-    }
-  }
-
-  function endDrag(e) {
-    if (dragId !== e.pointerId) return;
-    try {
-      canvas.releasePointerCapture(e.pointerId);
-    } catch {
-      // Already gone; nothing to release.
-    }
-    dragId = null;
-  }
-
-  function cancelDrag() {
-    dragId = null;
-  }
-
   // ----------------------------------------------------------------- wire
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   // A lost window keeps no keys down: alt-tabbing away mid-hold used to leave
   // the barrel climbing forever.
-  window.addEventListener('blur', () => {
-    stopAll();
-    cancelDrag();
-  });
+  window.addEventListener('blur', stopAll);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      stopAll();
-      cancelDrag();
-    }
+    if (document.hidden) stopAll();
   });
 
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
 
   return {
     /** main.js enables this only while a human is aiming. */
@@ -364,15 +288,10 @@ export function createInput(canvas, handlers = {}) {
       const next = !!v;
       if (next === enabled) return;
       enabled = next;
-      if (!enabled) {
-        stopAll();
-        cancelDrag();
-      }
+      if (!enabled) stopAll();
     },
     get enabled() {
       return enabled;
     },
-    /** zoom.js: a second finger landed, so the first is no longer aiming. */
-    cancelDrag,
   };
 }

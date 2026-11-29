@@ -155,10 +155,10 @@ const ui = createUI({
   },
 });
 
-// Pinch, wheel and double tap move the camera (zoom.js). Created BEFORE the
-// aim input so a second finger reaches it first; cancelDrag is looked up when
-// a pinch begins, by which time `input` exists.
-createZoom(canvas, renderer, { cancelDrag: () => input.cancelDrag() });
+// The field is the camera's (zoom.js): one finger or the mouse moves it, two
+// fingers or the wheel zoom, a double tap shows the whole hill. Aiming is the
+// HUD's pills and the keys only (input.js).
+createZoom(canvas, renderer);
 
 const input = createInput(canvas, {
   onAngle: (d) => aimDelta({ angle: d }),

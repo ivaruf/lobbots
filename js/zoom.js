@@ -1,39 +1,38 @@
 /*
- * zoom.js — pinch, wheel and double tap on the field, turned into the camera.
+ * zoom.js — the field is the camera's: drag, pinch, wheel and double tap.
  *
- * The owner, 2026-11-29: "allow zoom in and out in the play field". On a phone
- * the whole hill fits in a strip where a walker is 20 px tall, so a player can
- * now look closer. render.js owns the camera (zoomAt, panBy, resetView); this
- * file only reads fingers, and it works whoever's turn it is, so you can study
- * the hill while a bot thinks.
+ * The owner, 2026-11-29, first "allow zoom in and out in the play field",
+ * then: "You should be able to zoom with two fingers and drag with 1, let the
+ * power and angle buttons be the only way to change fire settings." So the
+ * field aims at nothing any more (input.js) and every touch on it is a look:
  *
- * ONE FINGER STILL AIMS. A drag on the field is angle and power (input.js),
- * so zoom takes TWO fingers: pinch to zoom, move them together to pan. The
- * moment a second finger lands, the aim drag of the first is cancelled and
- * both belong to the camera until they lift — a pinch must never swing the
- * barrel. That only works if these listeners hear the second finger first,
- * which is why main.js creates this before input.js, and why they are
- * capture listeners: capture runs first on the target in current browsers,
- * and registration order covers the older ones.
+ *   one finger, or the mouse   drags the view around a zoomed-in hill
+ *   two fingers                zoom (pinch) and move together
+ *   the wheel, a trackpad      zooms around the pointer
+ *   a double tap               the whole hill again
  *
- * A double tap goes back to the whole field. A single tap on the field does
- * nothing in this game (input.js: click-to-fire loses matches), so two quick
- * taps are free to mean "show me everything". The mouse wheel zooms around
- * the pointer; a mouse drag still aims, and the follow camera does the panning.
+ * render.js owns the camera (zoomAt, panBy, resetView) and keeps it inside
+ * the field; at the default view, the whole hill, a drag has nowhere to go
+ * and simply does nothing. A drag starts only after DRAG_SLOP px, so a tap
+ * stays a tap and two of them can mean "show me everything". It works
+ * whoever's turn it is, so you can study the hill while a bot thinks.
  */
-export function createZoom(canvas, renderer, input) {
+const DRAG_SLOP = 8;
+
+export function createZoom(canvas, renderer) {
   const fingers = new Map(); // pointerId -> { x, y }
   let pinching = false;
+  let dragging = false;
   let lastDist = 0;
   let lastMidX = 0;
   let lastMidY = 0;
+  let downAt = 0;
+  let downX = 0;
+  let downY = 0;
   // Double tap: where and when the last clean tap ended.
   let tapAt = -1e9;
   let tapX = 0;
   let tapY = 0;
-  let downAt = 0;
-  let downX = 0;
-  let downY = 0;
 
   function measure() {
     const [a, b] = fingers.values();
@@ -43,20 +42,25 @@ export function createZoom(canvas, renderer, input) {
   }
 
   function onDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture is a convenience; moves still arrive without it.
+    }
     if (fingers.size === 1) {
+      dragging = false;
       downAt = performance.now();
-      downX = e.clientX;
-      downY = e.clientY;
+      downX = lastMidX = e.clientX;
+      downY = lastMidY = e.clientY;
       return;
     }
     if (fingers.size === 2) {
       pinching = true;
-      input.cancelDrag();
+      dragging = false;
       measure();
     }
-    // The second finger is the camera's, never a new aim drag.
-    e.stopImmediatePropagation();
   }
 
   function onMove(e) {
@@ -64,34 +68,50 @@ export function createZoom(canvas, renderer, input) {
     if (!f) return;
     f.x = e.clientX;
     f.y = e.clientY;
-    if (!pinching || fingers.size < 2) return;
-    e.stopImmediatePropagation();
-    const [a, b] = fingers.values();
-    const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-    const midX = (a.x + b.x) / 2;
-    const midY = (a.y + b.y) / 2;
-    renderer.panBy(midX - lastMidX, midY - lastMidY);
-    renderer.zoomAt(midX, midY, dist / lastDist);
-    lastDist = dist;
-    lastMidX = midX;
-    lastMidY = midY;
+    if (pinching && fingers.size >= 2) {
+      const [a, b] = fingers.values();
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const midX = (a.x + b.x) / 2;
+      const midY = (a.y + b.y) / 2;
+      renderer.panBy(midX - lastMidX, midY - lastMidY);
+      renderer.zoomAt(midX, midY, dist / lastDist);
+      lastDist = dist;
+      lastMidX = midX;
+      lastMidY = midY;
+      return;
+    }
+    if (pinching || fingers.size !== 1) return;
+    if (!dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < DRAG_SLOP) return;
+    dragging = true;
+    renderer.panBy(e.clientX - lastMidX, e.clientY - lastMidY);
+    lastMidX = e.clientX;
+    lastMidY = e.clientY;
   }
 
   function onUp(e) {
     if (!fingers.has(e.pointerId)) return;
     fingers.delete(e.pointerId);
+    try {
+      canvas.releasePointerCapture(e.pointerId);
+    } catch {
+      // Already gone.
+    }
     if (pinching) {
-      e.stopImmediatePropagation();
+      // A pinch is never a tap. Whichever finger stays down carries on as a
+      // one-finger drag from where it is now.
       if (fingers.size < 2) pinching = false;
-      // A pinch's fingers are never taps. One left behind rests until it
-      // lifts: its aim drag was cancelled when the pinch began.
+      if (fingers.size === 1) {
+        const [f] = fingers.values();
+        lastMidX = downX = f.x;
+        lastMidY = downY = f.y;
+        dragging = true;
+      }
       tapAt = -1e9;
       return;
     }
-    if (e.type !== 'pointerup' || fingers.size) return;
+    if (e.type !== 'pointerup' || fingers.size || dragging) return;
     const now = performance.now();
-    const still = Math.hypot(e.clientX - downX, e.clientY - downY) < 12 && now - downAt < 300;
-    if (!still) return;
+    if (now - downAt > 300) return;
     if (now - tapAt < 340 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 48) {
       renderer.resetView();
       tapAt = -1e9;
@@ -109,9 +129,9 @@ export function createZoom(canvas, renderer, input) {
     renderer.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * step));
   }
 
-  canvas.addEventListener('pointerdown', onDown, true);
-  canvas.addEventListener('pointermove', onMove, true);
-  canvas.addEventListener('pointerup', onUp, true);
-  canvas.addEventListener('pointercancel', onUp, true);
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
 }

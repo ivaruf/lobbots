@@ -355,11 +355,11 @@ Controls, all leading to the same actions:
 
 | Intent | Keyboard | Pointer / touch |
 |---|---|---|
-| Angle | `←` `→` (hold accelerates) | `−` `+` pills, hold-repeat; or horizontal drag on the field |
-| Power | `↑` `↓` | `−` `+` pills; or vertical drag on the field |
+| Angle | `←` `→` (hold accelerates) | `−` `+` pills, hold-repeat |
+| Power | `↑` `↓` | `−` `+` pills |
 | Weapon | `Q` `E` / `Tab` | weapon strip, tap to select |
 | Fire | `Space` `Enter` | big FIRE button |
-| Walk (Move selected) | `←` `→` move the marker, `Space` walks | ◂ ▸ pills or drag; FIRE reads WALK |
+| Walk (Move selected) | `←` `→` move the marker, `Space` walks | ◂ ▸ pills; FIRE reads WALK |
 | Pause | `Esc` | three-bar menu plate, top right |
 
 HUD shows current player and colour, health, angle, power, weapon and ammo,
@@ -499,10 +499,11 @@ seconds); `Shift` = single steps; `Q`/`E`/`Tab` weapon; `Space`/`Enter`
 fire; `Esc` one step back (main.js onEscape: pause menu in/out during a
 match, the lobby's Back, Back to arcade on the setup screen; in a text field
 it only blurs it). Ignores other keys when a button or text field has focus.
-Pointer: drag on the canvas: horizontal = barrel direction (4 px per
-degree, right is right), vertical = power (4 px per point); a tap without
-drag does nothing (no click-to-fire). The HUD's angle pills are ◂ ▸ and
-mean the same thing as the keys.
+Pointer: nothing on the canvas aims since 2026-11-29 — the field is the
+camera's (`js/zoom.js`: one finger or the mouse drags it, two fingers or
+the wheel zoom, a double tap shows the whole hill), and angle and power move
+only by the HUD's pills and the keys. A tap still fires nothing. The HUD's
+angle pills are ◂ ▸ and mean the same thing as the keys.
 
 ### audio — `js/audio.js`
 

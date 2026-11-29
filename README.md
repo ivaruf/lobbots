@@ -60,14 +60,14 @@ during a match, and on the setup screen it is the Back to arcade button.
 
 | Action        | Keyboard                       | Mouse / touch                          |
 | ------------- | ------------------------------ | -------------------------------------- |
-| Barrel        | `←` `→` swing it (hold to speed up) | ◂ ▸ pills, or drag sideways on the field |
-| Power         | `↑` `↓`                        | − / + pills, or drag up and down       |
+| Barrel        | `←` `→` swing it (hold to speed up) | ◂ ▸ pills                              |
+| Power         | `↑` `↓`                        | − / + pills                            |
 | Fine steps    | hold `Shift`                   | tap the pills                          |
 | Weapon        | `Q` `E` or `Tab`               | tap it in the strip                    |
 | Fire          | `Space` or `Enter`             | FIRE                                   |
-| Walk (Move)   | `←` `→` place the marker, `Space` walks | ◂ ▸ pills or drag, then WALK  |
+| Walk (Move)   | `←` `→` place the marker, `Space` walks | ◂ ▸ pills, then WALK          |
 | Pause, one step back | `Esc`                   | the three-bar menu plate, top right    |
-| Zoom the field | mouse wheel                   | pinch with two fingers, move them to pan; double tap for the whole hill |
+| Look around   | mouse wheel zooms, drag moves  | two fingers zoom, one drags; double tap for the whole hill |
 
 ## The arsenal
 
