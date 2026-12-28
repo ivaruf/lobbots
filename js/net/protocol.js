@@ -31,7 +31,7 @@
  * packed. Only a checkpoint is big (the terrain alone is ~20 KB of JSON), and
  * it is cut into parts to stay inside the 16 KB interoperable message limit.
  *
- * In the lobby: hello / welcome / refused / room / start / end / bye.
+ * In the lobby: hello / welcome / refused / name / room / start / end / bye.
  */
 
 // 2: reasons and the room travel as keys and numbers, never as sentences,

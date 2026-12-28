@@ -1,6 +1,12 @@
 /*
  * lobby.js — the panel where an online game is opened or found.
  *
+ * PLAY ONLINE ASKS NOTHING (2026-12-28): it goes straight into an open room
+ * with whoever else pressed it (js/net/quick.js). That is the room view below
+ * without a code, with the callsign field in it, so a name can be changed where
+ * everybody sees it. The rest is for a private game, one button away as "Play
+ * with a code", and Back from there is the open room again.
+ *
  * NeonFox's lobby taught the shape (neonfox/js/net/lobby.js): first choose,
  * then the code is the screen. Three views in one panel, one at a time:
  *
@@ -61,22 +67,29 @@ function wordChips(box, words, slots = 0) {
 const make = (x) => (typeof x === 'function' ? x() : x || '');
 
 /**
+ * @param onQuick()           look for an open room
+ * @param onCodes()           leave the open room for a private game
+ * @param onRename(name)      the callsign changed while in an open room
  * @param onHost(name)        open a hangar
  * @param onJoin(code, name)  find one; resolves or throws an error js/i18n.js can say
  * @param onBack()            leave the lobby for the setup screen
  * @param onLeave()           a guest leaving the hangar it is in
  */
-export function createLobby({ onHost, onJoin, onBack, onLeave }) {
+export function createLobby({ onQuick, onCodes, onRename, onHost, onJoin, onBack, onLeave }) {
   const views = { choose: $('lobby-choose'), pad: $('lobby-pad'), room: $('lobby-room') };
   const title = $('lobby-title');
   const kicker = $('lobby-kicker');
   const callsign = $('callsign');
+  const nameRow = $('callsign-row');
+  const codesBtn = $('lobby-codes');
   const status = $('lobby-status');
   const back = $('lobby-back');
   const slots = $('pad-slots');
   const keys = $('pad-keys');
   const go = $('pad-go');
   let view = 'choose';
+  /** The room view is an open room, or the search for one. */
+  let quick = false;
   let busy = false;
   let typed = [];
   /** What the heading, the status line and the room last said, as makers. */
@@ -89,15 +102,21 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
   } catch {
     /* Private mode: ask again next time. */
   }
-  callsign.addEventListener('input', () => {
+  const remember = () => {
     try {
       localStorage.setItem(NAME_KEY, callsign.value);
     } catch {
       /* Not remembering a name is not a reason to stop anyone playing. */
     }
+  };
+  callsign.addEventListener('input', () => {
+    remember();
+    if (quick) onRename(name());
   });
 
-  const name = () => cleanName(callsign.value, 'Lobbot');
+  // Nobody was asked for a name on the way into an open room, so none is sent
+  // and the host's setup calls the seat by its colour.
+  const name = () => cleanName(callsign.value, quick ? '' : 'Lobbot');
 
   function setText(node, text) {
     if (node.textContent !== text) node.textContent = text;
@@ -112,9 +131,16 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
   function show(which) {
     view = which;
     for (const [key, node] of Object.entries(views)) node.hidden = key !== which;
-    setText(back, t(which === 'room' ? 'leave' : 'back'));
+    // One callsign field for both places it is asked for.
+    views[quick ? 'room' : 'choose'].prepend(nameRow);
+    views.room.classList.toggle('quick', quick);
+    $('room-code').hidden = quick;
+    codesBtn.hidden = !quick;
+    setText(back, backText());
     say('');
   }
+
+  const backText = () => t(view === 'room' && !quick ? 'leave' : 'back');
 
   /** `text` may be a function; it is kept and called again on a language switch. */
   function say(text, tone = '') {
@@ -186,7 +212,7 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
     try {
       await onJoin(typed.join('-'), name());
     } catch (error) {
-      say(() => errText(error, 'why.joinFail'), 'warn');
+      if (view === 'pad') say(() => errText(error, 'why.joinFail'), 'warn');
     } finally {
       setBusy(false);
       renderPad();
@@ -207,7 +233,7 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
     try {
       await onHost(name());
     } catch (error) {
-      say(() => errText(error, 'why.hostFail'), 'warn');
+      if (view === 'choose') say(() => errText(error, 'why.hostFail'), 'warn');
     } finally {
       setBusy(false);
     }
@@ -221,9 +247,16 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
     heading('lobby.kicker', 'lobby.joinTitle');
   });
 
-  /* One Back, three meanings — and Escape is the same press (js/main.js). */
+  codesBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onCodes();
+  });
+
+  /* One Back, one step — and Escape is the same press (js/main.js). From an
+   * open room it leaves online play; from the chooser it is the open room. */
   function goBack() {
-    if (view === 'room') { onLeave(); return; }
+    if (view === 'room' && !quick) { onLeave(); return; }
+    if (view === 'choose') { onQuick(); return; }
     if (view === 'pad' && !busy) { open(); return; }
     onBack();
   }
@@ -234,9 +267,21 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
 
   /** `message` may be a function, as for say(). */
   function open(message = '', tone = '') {
+    quick = false;
     show('choose');
     heading('lobby.kicker', 'lobby.title');
     if (message) say(message, tone);
+  }
+
+  /** An open room with nobody in it yet: looking for one, or just lost one. */
+  function openQuick(message = () => t('quick.looking'), tone = 'live') {
+    quick = true;
+    lastRoom = null;
+    show('room');
+    heading('lobby.quick.kicker', 'lobby.title');
+    setText($('room-rules'), '');
+    $('room-seats').textContent = '';
+    say(message, tone);
   }
 
   /** The host's description of the rules, said here: { preset, rounds, money }. */
@@ -252,12 +297,13 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
 
   /**
    * A guest's view of the hangar. `room` is the host's last word on it:
-   * { code, host, rules: { preset, rounds, money }, seats: [{ name, colorIndex, kind, you }] }.
+   * { code, playing, host, rules: { preset, rounds, money }, seats: [{ name, colorIndex, kind, you }] }.
    */
   function showRoom(room) {
     lastRoom = room;
     if (view !== 'room') show('room');
-    heading('lobby.roomKicker', 'lobby.roomTitle');
+    if (quick) heading('lobby.quick.kicker', 'lobby.title');
+    else heading('lobby.roomKicker', 'lobby.roomTitle');
     wordChips($('room-code'), String(room.code || '').split('-').filter(Boolean));
     setText($('room-rules'), rulesText(room.rules));
     const box = $('room-seats');
@@ -281,7 +327,7 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
     }
     // A host name is a name; only the fallback is ours to translate.
     const host = typeof room.host === 'string' && room.host ? room.host : null;
-    say(() => t('roomWait', host || t('theHost')), 'live');
+    say(() => (room.playing ? t('roomPlaying') : t('roomWait', host || t('theHost'))), 'live');
   }
 
   // A language switch: say everything again where it stands. The keys keep
@@ -289,7 +335,7 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
   document.addEventListener('arcade:lang', () => {
     for (const b of keys.children) b.textContent = face(b.dataset.w);
     renderPad();
-    setText(back, t(view === 'room' ? 'leave' : 'back'));
+    setText(back, backText());
     setText(kicker, t(head.kicker));
     setText(title, t(head.title));
     if (view === 'room' && lastRoom) {
@@ -303,9 +349,15 @@ export function createLobby({ onHost, onJoin, onBack, onLeave }) {
 
   return {
     open,
+    openQuick,
     showRoom,
     say,
     back: goBack,
     get name() { return name(); },
+    /** A host changes its name on its own seat card; remember it here too. */
+    set name(v) {
+      callsign.value = v;
+      remember();
+    },
   };
 }

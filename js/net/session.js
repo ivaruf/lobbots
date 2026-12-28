@@ -19,8 +19,14 @@
  * refused. Then it is a pipe: the room, the start, the stream, the end.
  *
  * Nobody joins a match already under way: there is no seat for them in a
- * Match that is already built, and the replica could not catch up anyway
- * without the whole history. They are told to wait for the next one.
+ * Match that is already built. They are let into the hangar instead, seated on
+ * the host's setup screen for the next one, and told so (`playing` in the
+ * room). Until that one starts they are not `inMatch`, and that one flag keeps
+ * them out of this one both ways: they are sent none of its stream, and
+ * nothing they send, their leaving included, reaches the authority.
+ *
+ * AN OPEN ROOM is a hangar on one of quick.js's names instead of a code. The
+ * only differences here are how the name is claimed and how long a guest waits.
  *
  * NO SENTENCES ON THE WIRE. Every reason that crosses to another device —
  * refused, end, bye — is a short key ('full', 'busy', 'hostEnded'), and the
@@ -103,8 +109,9 @@ function createEngine(init, onEmit) {
 // Host
 // ---------------------------------------------------------------------------
 
-export async function openHangar() {
-  const code = newCode();
+/* `listen` is only ever replaced by tools/net-smoke.mjs, which has no network. */
+export async function openHangar({ room = null, listen = hostRendezvous } = {}) {
+  const code = room ?? newCode();
   /** id -> { id, name, channel, inMatch } */
   const guests = new Map();
   let engine = null;
@@ -112,6 +119,7 @@ export async function openHangar() {
   const session = {
     kind: 'host',
     code,
+    open: !!room,
     mode: '',
     detail: '',
     guests,
@@ -119,15 +127,15 @@ export async function openHangar() {
     admit: null,
     /** (id, gone, name) -> a guest arrived, or went (gone true). */
     onGuests: null,
+    /** (id, name) -> a guest changed its name; '' when it has none. */
+    onRename: null,
     /** ({ reachable, note }) -> whether the code still resolves. */
     onHealth: null,
     get playing() { return !!engine; },
 
     /** Tell every guest in the hangar what it looks like now. */
     sendRoom(room) {
-      for (const g of guests.values()) {
-        if (!g.inMatch) g.channel.send({ t: 'room', ...room(g.id) });
-      }
+      for (const g of guests.values()) g.channel.send({ t: 'room', playing: !!engine, ...room(g.id) });
     },
 
     /**
@@ -203,11 +211,7 @@ export async function openHangar() {
         refuse(channel, 'version');
         return;
       }
-      if (engine) {
-        refuse(channel, 'busy');
-        return;
-      }
-      const name = cleanName(msg.name);
+      const name = cleanName(msg.name, '');
       const why = session.admit ? session.admit(id, name) : null;
       if (why) {
         refuse(channel, why);
@@ -223,13 +227,18 @@ export async function openHangar() {
       gone(id);
       return;
     }
+    if (msg.t === 'name') {
+      guests.get(id).name = cleanName(msg.name, '');
+      session.onRename?.(id, guests.get(id).name);
+      return;
+    }
     if (engine && guests.get(id).inMatch) engine.input(id, msg);
   }
 
-  const rendezvous = await hostRendezvous(code, (id, channel) => {
+  const rendezvous = await listen(code, (id, channel) => {
     channel.onMessage = (msg) => fromGuest(id, channel, msg);
     channel.onClose = () => gone(id);
-  });
+  }, { claim: !!room });
   session.mode = rendezvous.mode;
   session.detail = rendezvous.detail;
   session.detailError = rendezvous.detailError || null;
@@ -241,8 +250,12 @@ export async function openHangar() {
 // Guest
 // ---------------------------------------------------------------------------
 
-export async function joinHangar(code, name) {
-  const rendezvous = await joinRendezvous(code);
+/* How long an open room gets to pick up, and then to let us in, before
+ * quick.js tries the next. A sleeping host still holds its name for a while. */
+const QUICK_MS = 8000;
+
+export async function joinHangar(code, name, { quick = false } = {}) {
+  const rendezvous = await joinRendezvous(code, quick ? { patience: QUICK_MS } : {});
   const channel = rendezvous.channel;
   const join = createJoiner();
   let closed = false;
@@ -250,6 +263,7 @@ export async function joinHangar(code, name) {
   const session = {
     kind: 'guest',
     code,
+    open: quick,
     mode: rendezvous.mode,
     id: null,
     /** The host's last word on the hangar, kept for whoever asks late. */
@@ -286,7 +300,7 @@ export async function joinHangar(code, name) {
       // Reject first: lost() closes the channel, whose onClose would say "dropped".
       reject(said('timeout', 'The hangar never answered.'));
       lost('');
-    }, 12000);
+    }, quick ? QUICK_MS : 12000);
     channel.onMessage = (raw) => {
       const msg = join(raw);
       if (!msg) return;

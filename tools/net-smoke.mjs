@@ -12,7 +12,10 @@
  *     rounds, the shop and new hills, without ever asking for a checkpoint;
  *   - a replica that is deliberately knocked out of step is caught by the
  *     next fingerprint, asks for a checkpoint, and finishes in step;
- *   - a device leaving mid-match hands its seat to a bot and the match ends.
+ *   - a device leaving mid-match hands its seat to a bot and the match ends;
+ *   - a guest who arrives mid-match (the real host end, js/net/session.js, on
+ *     pretend lines) is let in to wait, sees and touches nothing of the match
+ *     that is running, and is dealt into the next one.
  *
  * The clock runs twelve times fast so a match takes seconds. Like
  * sim-smoke.mjs it is one command and a printed verdict, not a test suite
@@ -26,6 +29,8 @@ import { Match } from '../js/sim/match.js';
 import { stateHash } from '../js/sim/checkpoint.js';
 import { createAuthority } from '../js/net/authority.js';
 import { createReplica } from '../js/net/replica.js';
+import { openHangar } from '../js/net/session.js';
+import { NET_VERSION } from '../js/net/protocol.js';
 
 function assert(ok, msg) {
   if (!ok) throw new Error('net-smoke: ' + msg);
@@ -182,5 +187,84 @@ console.log(`knocked out of step: caught, ${drift.resyncs} checkpoint(s), finish
 const left = await run({ name: 'guest leaves', dropAt: 600 });
 assert(left.guestIsBot, "guest leaves: the guest's seat did not go to a bot");
 console.log('guest leaves: seat handed to a bot, match finished');
+
+// ---- arriving mid-match ---------------------------------------------------
+{
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  let arrive = null;
+  const hangar = await openHangar({
+    room: 'quick-1',
+    listen: async (code, onPeer, { claim }) => {
+      assert(code === 'quick-1' && claim, 'waiting guest: an open room must be claimed, not merely opened');
+      arrive = onPeer;
+      return { mode: 'broker', detail: '', close() {} };
+    },
+  });
+  const seated = [];
+  hangar.admit = (id) => { seated.push(id); return null; };
+  const line = (id) => {
+    const got = [];
+    const channel = { send: (m) => { got.push(wire(m)); return true; }, close() {} };
+    arrive(id, channel);
+    const say = (m) => channel.onMessage(wire(m));
+    return { got, channel, say, hello: () => say({ t: 'hello', v: NET_VERSION, name: id }), kinds: () => new Set(got.map((m) => m.t)) };
+  };
+  const room = () => hangar.sendRoom(() => ({ seats: [] }));
+
+  const settings = resolveSettings('quick', { rounds: 2, seed: 777, shotTimer: 0 });
+  const seats = ['p0', 'p1', 'p2'].map((id, i) => ({ id, name: id, colorIndex: i, isAI: false }));
+  const start = (specs, owners) => {
+    const heard = [];
+    hangar.startMatch({ settings, specs, owners, toHost: (m) => heard.push(wire(m)), speed: 1 });
+    return heard;
+  };
+
+  const player = line('player');
+  assert(hangar.guests.size === 0, 'waiting guest: somebody who has not said hello was counted');
+  player.hello();
+  const heard = start(seats.slice(0, 2), { p0: 'host', p1: 'player' });
+  await nap(100);
+
+  const late = line('late');
+  const gone = line('gone');
+  late.hello();
+  gone.hello();
+  room();
+  assert(late.kinds().has('welcome') && !late.kinds().has('refused'), 'waiting guest: turned away');
+  assert(late.got.at(-1).t === 'room' && late.got.at(-1).playing === true, 'waiting guest: not told a match is running');
+  assert(seated.includes('late'), 'waiting guest: no seat kept for the next match');
+
+  // Everything a confused or hostile device might send, for seats not its own.
+  const mark = heard.length;
+  for (const p of ['p0', 'p1', 'p2']) {
+    late.say({ t: 'act', a: { type: 'aim', playerId: p, angle: 10 }, s: 1 });
+    late.say({ t: 'act', a: { type: 'fire', playerId: p, weaponId: 'shell', angle: 90, power: 50 } });
+    late.say({ t: 'act', a: { type: 'ready', playerId: p } });
+  }
+  late.say({ t: 'need' });
+  late.say({ t: 'skip' });
+  let renamed = '';
+  hangar.onRename = (id, name) => { renamed = name; };
+  late.say({ t: 'name', name: 'Siri' });
+  assert(renamed === 'Siri', 'waiting guest: the new name did not arrive');
+  gone.channel.onClose();
+  await nap(150);
+  assert(!heard.slice(mark).some((m) => m.t !== 'k'), 'waiting guest: the running match changed');
+  assert(heard.length > mark, 'waiting guest: the running match stopped');
+  const allowed = new Set(['welcome', 'room']);
+  assert([...late.kinds(), ...gone.kinds()].every((k) => allowed.has(k)), `waiting guest: was sent ${[...late.kinds()]}`);
+
+  hangar.endMatch('');
+  room();
+  assert(!late.kinds().has('end') && player.kinds().has('end'), 'waiting guest: told that a match it was not in has ended');
+  assert(late.got.at(-1).playing === false, 'waiting guest: not told the match is over');
+  start(seats, { p0: 'host', p1: 'player', p2: 'late' });
+  await nap(100);
+  const dealt = late.got.find((m) => m.t === 'start');
+  assert(dealt && dealt.mine.join() === 'p2', 'waiting guest: no seat in the next match');
+  assert(late.kinds().has('k'), 'waiting guest: the next match is not reaching it');
+  hangar.close();
+  console.log('guest arrives mid-match: waits untouched, plays the next one');
+}
 
 console.log('net-smoke: ok');

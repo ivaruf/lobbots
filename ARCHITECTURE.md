@@ -77,6 +77,7 @@ tankwars/
       authority-worker.js   authority.js in a Web Worker
       replica.js            this device's copy, stepped on the host's clock
       protocol.js           the messages, the guest-input checks, big-message parts
+      quick.js              the open rooms behind Play online
       codes.js              three-word hangar codes
       rendezvous.js         how two browsers find each other (NeonFox's)
       webrtc.js             the data channel (NeonFox's)
@@ -597,8 +598,14 @@ One reliable ordered lane, since every message has to land in tick order.
   then BroadcastChannel. PeerJS is pinned with SRI, with
   `vendor/peerjs.js` behind it.
 
-Not built: joining a match already under way (the replica would need the
-whole history, or a checkpoint at the start of a turn), host migration,
-TURN, and shopping in parallel. The shop is still one player at a time,
+- **Play online is an open room** (`quick.js`, `docs/P2P.md`), hosted or
+  joined without asking. The host sits on the setup screen as with a code; a
+  guest sits in the lobby's room view with its callsign field in it.
+- **Arriving mid-match is waiting, not playing.** The guest is seated in the
+  host's setup roster at once, which the running Match does not read, and is
+  not `inMatch` until the next `start`.
+
+Not built: playing or watching a match already under way (the replica would
+need a checkpoint at the start of a turn), host migration, and shopping in parallel. The shop is still one player at a time,
 watched by the rest, as in hot-seat.
 

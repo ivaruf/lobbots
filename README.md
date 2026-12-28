@@ -93,7 +93,13 @@ watching it would have shown, and you go straight to the scoreboard.
 ## Online
 
 Two or more devices, anywhere, one match. On the setup screen tap **Play
-online**, give yourself a name, and either:
+online** and you are in an open room with whoever else tapped it. The first one
+in hosts, on the setup screen; the others see the host's crew and rules, and
+can change their name there. Arrive in the middle of a match and you wait for
+the next one.
+
+For a private game tap **Play with a code** in the open room, give yourself a
+name, and either:
 
 - **Host a game.** You get three words — say, KITE GEAR MOON — and go back
   to the setup screen with them shown above your crew. Read them to a friend.
@@ -127,7 +133,8 @@ The honest limits, the same as every online game in the hub:
   down, no new hangars open; matches already under way are unaffected.
   If it cannot be reached, a hangar still works between tabs of one browser,
   and says so.
-- **No joining mid-match**, and the host can cheat, because the host decides.
+- **No playing or watching mid-match**, only waiting for the next one, and the
+  host can cheat, because the host decides.
   For friends and family, that is fine.
 
 ## Move
@@ -172,10 +179,11 @@ falls) and collapse (crumble plus surface flow).
 ```sh
 node --check js/**/*.js js/*.js       # syntax
 node tools/sim-smoke.mjs              # four bot matches through rounds, shop and hills, headless
-node tools/net-smoke.mjs              # online matches over in-memory pipes: in step, knocked out of step, someone leaving
+node tools/net-smoke.mjs              # online matches over in-memory pipes: in step, knocked out of step, someone leaving, someone arriving mid-match
+node tools/quick-smoke.mjs            # the walk through the open rooms, against a pretend broker
 ```
 
-The two smoke tests are the only automated checks. Everything visual is
+The three smoke tests are the only automated checks. Everything visual is
 verified by playing it.
 
 ## Assets

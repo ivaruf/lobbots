@@ -358,6 +358,7 @@ const STRINGS = {
     'youLeft': 'Du forlot spillet.',
     'aboard': (name) => `${name} er med`,
     'left': (name) => `${name} gikk`,
+    'inNextMatch': 'Med fra neste kamp',
     'seatIsBot': 'Plassen er en robot igjen',
     'everyoneOut': 'Alle er ute',
     'youOut': 'Du er ute',
@@ -368,7 +369,7 @@ const STRINGS = {
     'wontCloseSub': 'Lukk det i nettleseren',
 
     // ---- online: the open game on the setup screen
-    'hangar.idle': 'Les disse tre ordene for en venn. På vennens enhet: «Spill på nett», så «Bli med».',
+    'hangar.idle': 'Les disse tre ordene for en venn. På vennens enhet: «Spill på nett», «Spill med kode», «Bli med».',
     'hangar.friends': (n) =>
       `${n === 1 ? 'Én venn' : `${n} venner`} er med. Trykk Spill når alle er klare.`,
     'hangar.tabs': (detail) =>
@@ -376,6 +377,11 @@ const STRINGS = {
     'hangar.reconnecting': 'Kobler til møteplassen igjen …',
 
     // ---- online: the lobby
+    'lobby.quick.kicker': 'Åpent for alle',
+    'lobby.codes': 'Spill med kode',
+    'quick.looking': 'Finner andre å spille med …',
+    'quick.idle': 'Venter på andre. Du kan starte når du vil.',
+    'quick.here': (n) => `${n === 1 ? 'Én annen' : `${n} andre`} er med. Trykk Spill når dere er klare.`,
     'lobby.kicker': 'Med venner',
     'lobby.title': 'Spill på nett',
     'lobby.joinTitle': 'Bli med',
@@ -388,6 +394,7 @@ const STRINGS = {
     'roomRules': (preset, rounds, money) =>
       `${preset} · ${rounds === 1 ? '1 runde' : `${rounds} runder`} · ${money} bolter i starten`,
     'roomWait': (host) => `${host} starter når alle er klare.`,
+    'roomPlaying': 'En kamp er i gang. Du er med i den neste.',
     'kind.you': 'deg',
     'kind.online': 'på nett',
     'kind.bot': 'robot',
@@ -406,6 +413,8 @@ const STRINGS = {
     'why.hostFail': 'Klarte ikke å lage et spill.',
 
     // ---- errors thrown by js/net/, rendered here
+    'err.quickFull': 'Alle de åpne spillene er fulle. Spill med kode i stedet.',
+    'err.quickAway': 'Mistet kontakten. Andre finner deg kanskje ikke akkurat nå.',
     'err.timeout': 'Spillet svarte aldri. Sjekk ordene, og be vennen din holde det åpent.',
     'err.lineDropped': 'Forbindelsen til spillet ble brutt.',
     'err.offline': 'Du er ikke på nett, så vi finner ikke den andre enheten.',
@@ -667,6 +676,7 @@ const STRINGS = {
     'youLeft': 'You left the game.',
     'aboard': (name) => `${name} is aboard`,
     'left': (name) => `${name} left`,
+    'inNextMatch': 'In from the next match',
     'seatIsBot': 'Their seat is a bot again',
     'everyoneOut': 'Everyone is out',
     'youOut': 'You are out',
@@ -676,13 +686,18 @@ const STRINGS = {
     'wontClose': 'This window will not close itself',
     'wontCloseSub': 'Close it from the browser',
 
-    'hangar.idle': 'Read these three words to a friend. On their device: Play online, then Join a game.',
+    'hangar.idle': 'Read these three words to a friend. On their device: Play online, Play with a code, Join a game.',
     'hangar.friends': (n) =>
       `${n === 1 ? 'One friend' : `${n} friends`} aboard. Press Play when everyone is in.`,
     'hangar.tabs': (detail) =>
       `Matchmaking is out of reach (${detail}) — only other tabs in this browser can join.`,
     'hangar.reconnecting': 'Reconnecting to matchmaking…',
 
+    'lobby.quick.kicker': 'Open to everyone',
+    'lobby.codes': 'Play with a code',
+    'quick.looking': 'Finding others to play with…',
+    'quick.idle': 'Waiting for others. Start whenever you like.',
+    'quick.here': (n) => `${n === 1 ? 'One other is' : `${n} others are`} in. Press Play when you are ready.`,
     'lobby.kicker': 'With friends',
     'lobby.title': 'Play online',
     'lobby.joinTitle': 'Join a game',
@@ -695,6 +710,7 @@ const STRINGS = {
     'roomRules': (preset, rounds, money) =>
       `${preset} rules · ${rounds === 1 ? '1 round' : `${rounds} rounds`} · ${money} bolts to start`,
     'roomWait': (host) => `${host} starts when everyone is ready.`,
+    'roomPlaying': 'A match is running. You are in the next one.',
     'kind.you': 'you',
     'kind.online': 'online',
     'kind.bot': 'bot',
@@ -711,6 +727,8 @@ const STRINGS = {
     'why.joinFail': 'Could not reach that game.',
     'why.hostFail': 'Could not host a game.',
 
+    'err.quickFull': 'Every open game is full. Play with a code instead.',
+    'err.quickAway': 'Lost contact. Others may not find you just now.',
     'err.timeout': 'The game never answered. Check the words, and ask your friend to keep it open.',
     'err.lineDropped': 'The line to the game dropped.',
     'err.offline': 'You are offline, so there is no way to find the other device.',

@@ -210,11 +210,14 @@
           <!-- An open hangar, while this device is hosting online: the code
                a friend needs, read out or typed, and whether it is reachable
                right now. js/ui.js shows it; js/main.js keeps it current.
-               Friends who join appear as seat cards below it. -->
+               Friends who join appear as seat cards below it. An open room
+               (js/net/quick.js) has no code: the strip says it is open to
+               everyone and offers the way to a private game. -->
           <div id="hangar" hidden>
             <div class="hangar-line">
-              <span class="label" data-i18n="code">Kode</span>
+              <span id="hangar-label" class="label" data-i18n="code">Kode</span>
               <span id="hangar-code" class="code-words" aria-live="polite"></span>
+              <button type="button" id="hangar-codes" class="ghost small" data-i18n="lobby.codes" hidden>Spill med kode</button>
               <button type="button" id="hangar-close" class="ghost small" data-i18n="close">Lukk</button>
             </div>
             <p id="hangar-status" class="blurb" aria-live="polite"></p>
@@ -264,11 +267,13 @@
       </section>
 
       <!-- =========================== LOBBY ============================
-           Online play: open a hangar, or find a friend's by its three words.
+           Online play: an open room with whoever is there, or, by three
+           words, a friend's own hangar.
            Three views in one panel, and only one is ever showing:
              choose  a callsign, and the two doors
              pad     tapping in the three words a friend reads out
-             room    a guest's view of the hangar until the host deploys
+             room    a guest's view of the hangar until the host deploys, and
+                     the search for an open room, which is where this starts
            A host does not wait here: it goes back to the setup screen, where
            the rules and the crew are, and its friends turn up as seats.
            js/net/lobby.js owns everything inside this section. -->
@@ -280,7 +285,8 @@
         </header>
 
         <div id="lobby-choose" class="lobby-view">
-          <div class="row">
+          <!-- js/net/lobby.js moves this row into an open room and back. -->
+          <div class="row" id="callsign-row">
             <label class="label" for="callsign" data-i18n="name">Navn</label>
             <input
               id="callsign"
@@ -321,6 +327,7 @@
 
         <p id="lobby-status" class="blurb" aria-live="polite"></p>
         <div class="menu-tools">
+          <button type="button" id="lobby-codes" class="ghost" data-i18n="lobby.codes" hidden>Spill med kode</button>
           <button type="button" id="lobby-back" class="ghost">Tilbake</button>
         </div>
       </section>

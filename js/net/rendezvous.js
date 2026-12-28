@@ -209,8 +209,12 @@ const waitFor = (peer, ms, onError) =>
     setTimeout(() => reject(said("mmTimeout", "Matchmaking timed out.")), ms);
   });
 
-/* Take the code the host was given and start listening for guests. */
-export async function hostRendezvous(code, onPeer) {
+/* Take the code the host was given and start listening for guests. `claim` is
+ * quick.js's: hold the id at the broker or throw, because a room opened on a
+ * lesser tier would be a second room with the same name.
+ * shortcut: a relay of your own cannot say a room is taken, so quick join
+ * needs the broker; teach the relay to answer if one is ever configured. */
+export async function hostRendezvous(code, onPeer, { claim = false } = {}) {
   const relay = configuredRelay();
   if (relay) {
     const signalling = relaySignalling(code, relay);
@@ -302,6 +306,7 @@ export async function hostRendezvous(code, onPeer) {
   } catch (error) {
     // A peer that never opened still holds a broker socket and a heartbeat.
     peer?.destroy();
+    if (claim) throw error;
     // Offline or blocked: still useful for two tabs on this device, and the
     // lobby says exactly that rather than failing silently.
     const signalling = broadcastSignalling(code);
@@ -311,8 +316,9 @@ export async function hostRendezvous(code, onPeer) {
 }
 
 /* Join the game behind a code. Resolves with a channel, or throws with a
- * message worth showing to a person. */
-export async function joinRendezvous(code) {
+ * message worth showing to a person. `patience` is how long a host may take to
+ * pick up. */
+export async function joinRendezvous(code, { patience = 20000 } = {}) {
   const relay = configuredRelay();
   if (relay) {
     const signalling = relaySignalling(code, relay);
@@ -357,7 +363,7 @@ export async function joinRendezvous(code) {
             : said("unreachable", `Could not reach the game (${error.type}).`, error.type),
         ),
       );
-      setTimeout(() => reject(said("hostSilent", "The host did not answer.")), 20000);
+      setTimeout(() => reject(said("hostSilent", "The host did not answer.")), patience);
     });
   } catch (error) {
     // A wrong code or a silent broker must not leave its socket and heartbeat behind.

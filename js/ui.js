@@ -527,6 +527,8 @@ export function createUI(callbacks = {}) {
     onSkip() {},
     onOnline() {},
     onCloseHangar() {},
+    onCodes() {},
+    onHostName() {},
     onSeatsChanged() {},
     ...callbacks,
   };
@@ -563,7 +565,10 @@ export function createUI(callbacks = {}) {
   const deployBtn = $('deploy');
   const onlineBtn = $('online-btn');
   const hangarBox = $('hangar');
+  const hangarLabel = $('hangar-label');
   const hangarCode = $('hangar-code');
+  const hangarCodes = $('hangar-codes');
+  const hangarClose = $('hangar-close');
   const hangarStatus = $('hangar-status');
 
   // HUD
@@ -732,7 +737,7 @@ export function createUI(callbacks = {}) {
             .map((s) => (s.remote ? s.prior : s))
             .filter(Boolean)
             .map((s) => ({
-              name: s.name,
+              name: s.alias ? t('you') : s.name,
               colorIndex: s.colorIndex,
               isAI: s.isAI,
               personality: s.personality,
@@ -924,8 +929,17 @@ export function createUI(callbacks = {}) {
    * take the caret with it.
    */
   function renderSeats() {
+    // Somebody else's arrival must not take the caret from a name being typed.
+    const field = document.activeElement;
+    const typing = [...seatsBox.children].findIndex((c) => field.matches('.seat-name') && c.contains(field));
+    const caret = typing < 0 ? 0 : field.selectionStart;
     seatsBox.textContent = '';
     setup.seats.forEach((seat, i) => seatsBox.appendChild(seatCard(seat, i)));
+    if (seatsBox.children[typing]) {
+      const again = seatsBox.children[typing].querySelector('.seat-name');
+      again.focus({ preventScroll: true });
+      again.setSelectionRange(caret, caret);
+    }
     setText(seatCount, setup.seats.length);
     setText(tabCrewCount, setup.seats.length);
     seatLess.disabled = setup.seats.length <= MIN_PLAYERS || lastLocalSeat() < 0;
@@ -987,6 +1001,7 @@ export function createUI(callbacks = {}) {
     nameField.addEventListener('input', () => {
       seat.name = nameField.value;
       seat.autoName = false;
+      if (seat.alias) cb.onHostName(seat.name);
     });
     // The name, and under it a robot's personality as one chip. The seven
     // choices used to stand open on every robot seat, two rows and a blurb
@@ -1002,6 +1017,7 @@ export function createUI(callbacks = {}) {
 
     if (seat.remote) {
       // Who drives it is not a choice: the friend does, from their device.
+      persChip.hidden = true;
       head.appendChild(el('span', 'tag online-tag', t('online')));
       card.appendChild(head);
       return card;
@@ -1128,9 +1144,13 @@ export function createUI(callbacks = {}) {
     e.stopPropagation();
     cb.onOnline();
   });
-  $('hangar-close').addEventListener('click', (e) => {
+  hangarClose.addEventListener('click', (e) => {
     e.stopPropagation();
     cb.onCloseHangar();
+  });
+  hangarCodes.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cb.onCodes();
   });
 
   /*
@@ -1157,6 +1177,8 @@ export function createUI(callbacks = {}) {
    * A friend joined: they take the last bot's seat, so a crew of four stays a
    * crew of four, or a new seat when there is no bot to stand in for. The bot
    * is remembered and comes back if they leave. False when the table is full.
+   * It is also how somebody who arrives mid-match gets a seat in the next one:
+   * the match has its own copy of the crew, so this roster is free to change.
    */
   function addRemoteSeat(id, name) {
     let i = -1;
@@ -1171,11 +1193,26 @@ export function createUI(callbacks = {}) {
     } else {
       setup.seats[i] = { ...setup.seats[i], prior: { ...setup.seats[i] } };
     }
-    Object.assign(setup.seats[i], { remote: id, isAI: false, name, autoName: false });
+    Object.assign(setup.seats[i], {
+      remote: id,
+      isAI: false,
+      name: name || colourName(setup.seats[i].colorIndex),
+      autoName: false,
+    });
     setup.seatsTouched = true;
     renderSeats();
     return true;
   }
+
+  /** A friend's new name, written where it stands: they send every letter. */
+  function renameRemoteSeat(id, name) {
+    const i = setup.seats.findIndex((s) => s.remote === id);
+    if (i < 0) return;
+    setup.seats[i].name = name || colourName(setup.seats[i].colorIndex);
+    seatsBox.children[i].querySelector('.seat-name').value = setup.seats[i].name;
+  }
+
+  const remoteName = (id) => setup.seats.find((s) => s.remote === id)?.name || '';
 
   function removeRemoteSeat(id) {
     const i = setup.seats.findIndex((s) => s.remote === id);
@@ -2018,33 +2055,54 @@ export function createUI(callbacks = {}) {
     /**
      * The open hangar on the setup screen: { words, status, tone } while
      * hosting, null when it closes (and every friend's seat goes with it).
+     * An open room has no words.
      */
     setHangar(info) {
+      const opening = info && hangarBox.hidden;
       hangarBox.hidden = !info;
       onlineBtn.hidden = !!info;
       // The code a friend needs lives at the head of the crew: show it.
-      if (info) selectTab('crew');
+      if (opening) selectTab('crew');
       if (!info) {
         for (const seat of setup.seats.slice()) if (seat.remote) removeRemoteSeat(seat.remote);
+        // The name others knew this device by goes with the room.
+        for (const seat of setup.seats) {
+          if (seat.alias) Object.assign(seat, { alias: false, autoName: true, name: t('you') });
+        }
+        renderSeats();
         return;
       }
+      const open = !info.words;
+      hangarBox.classList.toggle('open', open);
+      hangarCode.hidden = open;
+      hangarCodes.hidden = !open;
+      setText(hangarLabel, t(open ? 'lobby.quick.kicker' : 'code'));
+      setText(hangarClose, t(open ? 'back' : 'close'));
+      setText(hangarStatus, info.status || '');
+      hangarStatus.className = info.tone ? `blurb ${info.tone}` : 'blurb';
+      if (open) return;
       hangarCode.textContent = '';
       // The code's words in this device's language; the wire keeps its own.
       for (const w of info.words) hangarCode.appendChild(el('span', 'code-word', codeWord(w).toLocaleUpperCase()));
       hangarCode.setAttribute('aria-label', info.words.map(codeWord).join(' '));
-      setText(hangarStatus, info.status || '');
-      hangarStatus.className = info.tone ? `blurb ${info.tone}` : 'blurb';
     },
-    /** The host's callsign goes on the first seat that is still "You". */
+    /**
+     * The host's callsign goes on the first seat that is still "You" — "You"
+     * would be a strange name on anybody else's screen — or its colour, when
+     * there is no callsign. `alias` marks it until the hangar closes.
+     */
     setHostName(name) {
       const seat = setup.seats.find((s) => !s.isAI && !s.remote);
       if (seat && (seat.autoName || variants('you').includes(seat.name))) {
-        seat.name = name;
+        seat.name = name || colourName(seat.colorIndex);
         seat.autoName = false;
+        seat.alias = true;
         renderSeats();
       }
     },
     addRemoteSeat,
+    renameRemoteSeat,
+    remoteName,
     removeRemoteSeat,
     roomSummary,
 

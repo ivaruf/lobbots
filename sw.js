@@ -25,7 +25,7 @@
 // (/tankwars/ today, /lobbots/ when the folder is renamed) and is also framed
 // by the arcade from a sibling directory.
 
-const VERSION = 'v0.8.1'; // one finger drags the field, two zoom; angle and power only by the pills and keys
+const VERSION = 'v0.9.0'; // quick join: Play online opens straight into an open room; codes are for private games
 const CACHE = `lobbots-${VERSION}`;
 
 // Every shipped file. install blocks until all of it is cached, so this list is
@@ -69,6 +69,7 @@ const ASSETS = [
   './js/net/authority.js',
   './js/net/authority-worker.js',
   './js/net/protocol.js',
+  './js/net/quick.js',
   './js/net/codes.js',
   './js/net/rendezvous.js',
   './js/net/webrtc.js',

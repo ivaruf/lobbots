@@ -2161,6 +2161,10 @@ button:active:not(:disabled) {
     max-height: min(66vh, 590px);
     flex: 1;
   }
+  /* An open hangar stands above a full crew: the crew gives up its height. */
+  #setup #hangar:not([hidden]) ~ #seats {
+    max-height: min(56vh, 500px);
+  }
   #setup #deploy {
     grid-area: deploy;
   }
@@ -2329,6 +2333,11 @@ button:active:not(:disabled) {
   flex: 1 1 auto;
   justify-content: flex-start;
 }
+/* An open room has no code: its name takes the space, the buttons the end. */
+#hangar.open #hangar-label {
+  flex: 1 1 auto;
+  color: var(--accent);
+}
 .ghost.small {
   min-height: 34px;
   padding: 4px 10px;
@@ -2470,6 +2479,34 @@ button:active:not(:disabled) {
   #room-code { grid-area: code; }
   #room-rules { grid-area: rules; }
   #room-seats { grid-area: seats; max-height: 52vh; }
+  /* The host's strip in one row: its two lines on the left, the buttons beside. */
+  #hangar.open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 8px;
+    padding-block: 5px;
+  }
+  #hangar.open .hangar-line { display: contents; }
+  #hangar.open .ghost { grid-row: 1 / span 2; }
+  #hangar.open #hangar-status { grid-column: 1; grid-row: 2; }
+  /* An open room has a callsign where the code would be, and up to ten in the
+     crew: the crew takes the whole width, two abreast. */
+  #lobby-room.quick {
+    grid-template-areas: 'name rules' 'seats seats';
+    align-items: center;
+    gap: 6px 12px;
+  }
+  #callsign-row { grid-area: name; }
+  #lobby-room.quick #room-seats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+    max-height: none;
+  }
+  #lobby-room.quick .room-seat {
+    padding-block: 2px;
+  }
 }
 
 /* ===================== room for the corner =====================

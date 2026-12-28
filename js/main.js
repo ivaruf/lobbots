@@ -147,6 +147,8 @@ const ui = createUI({
   onSkip: () => (net ? net.replica.send({ t: 'skip' }) : skipRound()),
   onOnline: openLobby,
   onCloseHangar: closeHangar,
+  onCodes: playWithCode,
+  onHostName: (name) => { lobby.name = name; },
   onSeatsChanged: pushRoom,
   onBotSpeed: (v) => {
     botSpeed = v;
@@ -315,9 +317,10 @@ function backToSetup() {
 
 function quitMatch() {
   if (net && net.role === 'host') {
-    online.session.endMatch('hostEnded');
-    endNetMatch();
-  } else if (net) {
+    endHostMatch('hostEnded');
+    return;
+  }
+  if (net) {
     // A guest who leaves the match leaves the hangar: their seat goes to a
     // bot, and the others play on.
     leaveHangar();
@@ -376,8 +379,9 @@ function onMenu() {
  *                      the way it always has.
  *   Settings is open   its Back: the panel closes, nothing else moves.
  *   the lobby is up    its own Back, from whichever view it is on: the
- *                      keypad to the chooser, a guest out of the room, the
- *                      chooser to the setup screen.
+ *                      keypad to the chooser, the chooser to the open room, a
+ *                      guest out of the room it is in.
+ *   hosting            on the setup screen with a hangar open: that closes.
  *   the setup screen   exactly a press of Back to arcade, and only when that
  *                      button is shown (ui.exit() checks). It used to do
  *                      nothing here.
@@ -387,7 +391,9 @@ function onEscape() {
   // The Settings face is a panel like any other: Escape is its Back.
   if (ui.paused) { ui.hidePause(); return; }
   if (ui.screen === 'lobby') { lobby?.back(); return; }
-  if (ui.screen === 'setup') ui.exit();
+  if (ui.screen !== 'setup') return;
+  if (online) closeHangar();
+  else ui.exit();
 }
 
 // ---------------------------------------------------------------------------
@@ -589,8 +595,9 @@ function loadNet() {
       import('./net/replica.js'),
       import('./net/codes.js'),
       import('./net/protocol.js'),
+      import('./net/quick.js'),
     ])
-      .then(([lobbyMod, session, replica, codes, protocol]) => ({ ...lobbyMod, ...session, ...replica, ...codes, ...protocol }))
+      .then((mods) => Object.assign({}, ...mods))
       .catch((error) => {
         netModules = null;
         throw error;
@@ -609,10 +616,16 @@ async function openLobby() {
   }
   if (!lobby) {
     lobby = m.createLobby({
+      onQuick: quickGame,
+      onCodes: playWithCode,
+      onRename: (name) => {
+        if (online && online.kind === 'guest') online.session.send({ t: 'name', name });
+      },
       onHost: hostHangar,
       onJoin: joinHangarAs,
       onBack: () => {
         attempt++;
+        leaveHangar();
         ui.returnToSetup();
       },
       onLeave: () => {
@@ -621,6 +634,44 @@ async function openLobby() {
       },
     });
   }
+  quickGame();
+}
+
+/** Into an open room, as its host or its guest, whichever it needs (net/quick.js). */
+async function quickGame() {
+  const mine = ++attempt;
+  const cancelled = () => mine !== attempt;
+  lobby.openQuick();
+  ui.showLobby();
+  try {
+    const m = await loadNet();
+    const session = await m.findRoom({
+      host: (room) => m.openHangar({ room }),
+      join: (room) => m.joinHangar(room, lobby.name, { quick: true }),
+      cancelled,
+    });
+    if (cancelled()) {
+      if (session) session.kind === 'host' ? session.close() : session.leave();
+      return;
+    }
+    if (!session) throw Object.assign(new Error('every open room is full'), { key: 'quickFull' });
+    if (session.kind === 'host') {
+      runHangar(session, m, lobby.name);
+    } else {
+      enterHangar(session, m);
+      // It may have been changed since the hello.
+      session.send({ t: 'name', name: lobby.name });
+    }
+  } catch (error) {
+    if (!cancelled()) lobby.say(() => errText(error, 'why.joinFail'), 'warn');
+  }
+}
+
+/** Out of the open room, to the two doors of a private game. */
+function playWithCode() {
+  attempt++;
+  closeHangar();
+  leaveHangar();
   lobby.open();
   ui.showLobby();
 }
@@ -633,15 +684,28 @@ async function hostHangar(name) {
     session.close();
     return;
   }
+  runHangar(session, m, name);
+}
+
+/** This device hosts: friends' seats, the strip above them, and the setup screen. */
+function runHangar(session, m, name) {
   online = { kind: 'host', session, m };
   hostHealth = { reachable: true, note: '' };
   holdAwake(true);
   session.admit = (id, guestName) =>
     ui.addRemoteSeat(id, guestName) ? null : 'full';
-  session.onGuests = (id, gone, guestName) => {
+  session.onGuests = (id, gone) => {
+    const guestName = ui.remoteName(id);
     if (gone) ui.removeRemoteSeat(id);
+    // Mid-match, an arrival is worth saying and is seated in the next one; a
+    // player who goes is announced by the match itself (autopilot).
     if (!net) ui.banner(() => t(gone ? 'left' : 'aboard', guestName), gone ? () => t('seatIsBot') : '', 1300);
+    else if (!gone) ui.banner(() => t('aboard', guestName), () => t('inNextMatch'), 1800);
     hangarStatus();
+    pushRoom();
+  };
+  session.onRename = (id, guestName) => {
+    ui.renameRemoteSeat(id, guestName);
     pushRoom();
   };
   session.onHealth = (h) => {
@@ -658,6 +722,21 @@ function hangarStatus() {
   if (!online || online.kind !== 'host') return;
   const { session, m } = online;
   const n = session.guests.size;
+  if (session.open) {
+    // This device slept, the broker let the room go, and somebody else has
+    // opened it since. With nobody in ours, theirs is the one to be in.
+    if (!net && !n && !hostHealth.reachable && hostHealth.note === 'codeStolen') {
+      closeHangar();
+      quickGame();
+      return;
+    }
+    const away = !hostHealth.reachable;
+    ui.setHangar({
+      status: away ? t('err.quickAway') : n ? t('quick.here', n) : t('quick.idle'),
+      tone: away ? 'warn' : 'live',
+    });
+    return;
+  }
   let status = n === 0 ? t('hangar.idle') : t('hangar.friends', n);
   let tone = n ? 'live' : '';
   if (session.mode === 'tabs') {
@@ -672,9 +751,9 @@ function hangarStatus() {
   ui.setHangar({ words: m.codeWords(session.code), status, tone });
 }
 
-/** Tell the guests what the hangar looks like now. Between matches only. */
+/** Tell the guests what the hangar looks like now; one in a match reads it after. */
 function pushRoom() {
-  if (!online || online.kind !== 'host' || net) return;
+  if (!online || online.kind !== 'host') return;
   const { session } = online;
   session.sendRoom((id) => ({ code: session.code, ...ui.roomSummary(id) }));
 }
@@ -695,10 +774,15 @@ async function joinHangarAs(code, name) {
     session.leave();
     return;
   }
+  enterHangar(session, m);
+}
+
+/** This device is a guest: the room, and the matches the host starts from it. */
+function enterHangar(session, m) {
   online = { kind: 'guest', session, m };
   holdAwake(true);
   const showRoom = () => {
-    lobby.showRoom({ code, ...(session.room || { seats: [], rules: '' }) });
+    lobby.showRoom({ code: session.code, ...(session.room || { seats: [], rules: '' }) });
     if (!net) ui.showLobby();
   };
   session.onRoom = () => { if (!net) showRoom(); };
@@ -709,7 +793,8 @@ async function joinHangarAs(code, name) {
     mode = 'setup';
     input.setEnabled(false);
     showRoom();
-    if (why) lobby.say(() => whyText(why), 'warn');
+    // On the callout: the host's next word on the room takes the status line.
+    if (why) ui.banner(() => whyText(why), '', 2200);
   };
   session.onStream = (msg) => net?.replica.receive(msg);
   session.onClosed = (why) => {
@@ -718,7 +803,7 @@ async function joinHangarAs(code, name) {
     holdAwake(false);
     mode = 'setup';
     input.setEnabled(false);
-    lobby.open(() => whyText(why || 'gone'), 'warn');
+    lobby[session.open ? 'openQuick' : 'open'](() => whyText(why || 'gone'), 'warn');
     ui.showLobby();
   };
   showRoom();
@@ -796,13 +881,19 @@ function endNetMatch() {
   ui.setSkip(false);
 }
 
+/** Everyone back to the hangar, whoever has been waiting in it included. */
+function endHostMatch(why) {
+  online.session.endMatch(why);
+  endNetMatch();
+  backToSetup();
+  pushRoom();
+  hangarStatus();
+}
+
 /** "Again" on an online match over: the host's setup, or the guest's hangar. */
 function finishOnline() {
   if (net.role === 'host') {
-    online.session.endMatch('');
-    endNetMatch();
-    backToSetup();
-    pushRoom();
+    endHostMatch('');
     return;
   }
   endNetMatch();

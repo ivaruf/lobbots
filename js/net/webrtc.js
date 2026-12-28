@@ -252,11 +252,19 @@ export function hostOverWebRTC(signalling, onPeer) {
         const connection = new RTCPeerConnection(await ice);
         pending.set(id, connection);
         const lanes = {};
+        // A guest's lanes open before we have been told of both, so its hello
+        // can get here ahead of the second lane. Unheard, it was lost and the
+        // guest waited for ever: keep what comes early and hand it on after.
+        const held = [];
         connection.ondatachannel = (e) => {
-          lanes[e.channel.label] = e.channel;
+          const lane = (lanes[e.channel.label] = e.channel);
+          lane.binaryType = "arraybuffer";
+          lane.onmessage = (m) => held.push(m);
           // Both lanes present means the guest is ready to play.
-          if (lanes.game && lanes.fast)
+          if (lanes.game && lanes.fast) {
             onPeer(id, wrap(lanes.game, lanes.fast, connection));
+            for (const m of held.splice(0)) lanes.game.onmessage(m);
+          }
         };
         connection.onicecandidate = (e) => {
           if (e.candidate)
