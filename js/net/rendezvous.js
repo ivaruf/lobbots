@@ -273,8 +273,18 @@ export async function hostRendezvous(code, onPeer, { claim = false } = {}) {
         /* The next beat tries again. */
       }
     };
-    peer.on("disconnected", revive);
-    peer.on("open", () => report(true, "")); // emitted again on every reconnect
+    // At once the first time, then only on the beat: a broker that says no
+    // disconnects us again, and answering that at once asks it many times a
+    // second for as long as somebody else holds the id.
+    let held = true;
+    peer.on("disconnected", () => {
+      if (held) revive();
+      held = false;
+    });
+    peer.on("open", () => {
+      held = true;
+      report(true, ""); // emitted again on every reconnect
+    });
     peer.on("error", (error) =>
       report(
         false,
